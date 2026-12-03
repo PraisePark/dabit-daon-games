@@ -105,6 +105,8 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .modal h3{font-weight:400;font-size:34px;margin:0 0 6px}
 .modal p{font-size:20px;color:var(--soft);margin:6px 0 16px}
 .modal img{max-width:70%;max-height:36vh;object-fit:contain}
+.spec{text-align:left;margin:0 0 14px;display:grid;gap:8px}.spec .row{display:grid;grid-template-columns:64px 1fr 44px;align-items:center;gap:8px;font-size:18px}.spec .bar{height:14px;border-radius:99px;background:#ffffff1a;overflow:hidden}.spec .bar i{display:block;height:100%;border-radius:99px}.spec .num{text-align:right;color:var(--soft)}.spec .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:4px}.spec .chip{background:#ffffff14;border-radius:99px;padding:4px 12px;font-size:17px}
+.card.lock{cursor:pointer}
 #toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#000c;border-radius:99px;padding:10px 22px;font-size:22px;z-index:30;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}
 #loading[hidden]{display:none}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);font-size:26px;z-index:40}
@@ -150,7 +152,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 
 <section class="screen" id="dex" hidden>
   <div class="top"><button class="btn" data-go="map">◀ 지도</button><h2>도감 <span id="dexCount"></span></h2><span class="pill"><span class="coin"></span><span class="coins">0</span></span></div>
-  <p style="color:var(--soft);font-size:18px;margin:10px 0 0">어른 드래곤(Lv.10)이 되면 도감이 채워져요. 가진 드래곤을 누르면 함께 싸울 드래곤이 바뀌어요.</p>
+  <p style="color:var(--soft);font-size:18px;margin:10px 0 0">어른 드래곤(Lv.10)이 되면 도감이 채워져요. 드래곤을 누르면 힘·체력·빠르기를 볼 수 있어요.</p>
   <div class="grid" id="dexGrid"></div>
 </section>
 
@@ -179,7 +181,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
   <div id="pvpBody"></div>
 </section>
 
-<div class="modal" id="modal" hidden><div class="box"><h3 id="mT"></h3><img id="mI" alt="" hidden><p id="mP"></p><div id="mB" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"></div></div></div>
+<div class="modal" id="modal" hidden><div class="box"><h3 id="mT"></h3><img id="mI" alt="" hidden><p id="mP"></p><div id="mX"></div><div id="mB" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"></div></div></div>
 <div id="toast"></div>
 
 <script>
@@ -325,8 +327,9 @@ const SCREENS = ['title', 'map', 'level', 'shop', 'dex', 'battle', 'pvpScr'];
 function show(id) { SCREENS.forEach((s) => ($(s).hidden = s !== id)); document.querySelectorAll('.coins').forEach((e) => (e.textContent = S.coins)); if (id === 'map') { drawMap(); music('map'); } if (id === 'level') drawLevel(); if (id === 'shop') drawShop(); if (id === 'dex') drawDex(); }
 document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { sfx.tap(); show(b.dataset.go); }));
 let toastT; function toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (e.style.opacity = 0), 1600); }
+const mi0 = () => { $('mI').style.filter = ''; };
 function modal(title, text, img, buttons) {
-  $('mT').textContent = title; $('mP').textContent = text; const mi = $('mI'); if (img) { mi.src = A + img + '.webp'; mi.hidden = false; } else mi.hidden = true;
+  $('mT').textContent = title; $('mP').textContent = text; $('mX').innerHTML = ''; mi0(); const mi = $('mI'); if (img) { mi.src = A + img + '.webp'; mi.hidden = false; } else mi.hidden = true;
   const mb = $('mB'); mb.innerHTML = ''; buttons.forEach(([t, fn, cls]) => { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = t; b.onclick = () => { $('modal').hidden = true; fn && fn(); }; mb.appendChild(b); });
   $('modal').hidden = false;
 }
@@ -378,16 +381,27 @@ function drawShop() {
   });
 }
 
+// 도감에서 드래곤을 누르면 능력치 창이 떠요
+function specModal(k) {
+  const D = DR[k], d = S.dr[k], have = !!d, lv = have ? d.lv : 1, adult = lv >= MAXLV, now = stats(k, lv), top = stats(k, MAXLV);
+  const btns = have ? (S.active === k ? [['닫기', null, 'gold']] : [['함께 싸우기', () => { S.active = k; save(); toast(`${D.name} 드래곤과 함께해요!`); drawDex(); }, 'gold'], ['닫기', null]]) : [['스타패스 가기', () => show('shop'), 'gold'], ['닫기', null]];
+  modal(`${D.name} 드래곤`, have ? `${D.type} 타입 · Lv.${lv} ${adult ? '어른' : '아기'}` : `${D.type} 타입 · 스타패스 ${D.price}코인`, `${k}-${adult || !have ? 'adult' : 'baby'}`, btns);
+  const bar = (nm, v, val) => `<div class="row"><span>${nm}</span><span class="bar"><i style="width:${v * 20}%;background:${D.c}"></i></span><span class="num">${val}</span></div>`;
+  $('mX').innerHTML = `<div class="spec">${bar('힘', D.st[0], now.pow)}${bar('체력', D.st[1], now.hp)}${bar('빠르기', D.st[2], '★'.repeat(D.st[2]))}
+  <div style="font-size:16px;color:var(--soft);text-align:center">${adult ? '최고 레벨이에요!' : `Lv.10 어른이 되면 힘 ${top.pow} · 체력 ${top.hp}`}</div>
+  <div class="chips"><span class="chip">할퀴기</span><span class="chip">기술 · ${D.skill}</span><span class="chip">궁극기 · ${D.ult}${adult ? '' : ' (어른만)'}</span></div></div>`;
+  if (!have) $('mI').style.filter = 'brightness(0) opacity(.75)'; else $('mI').style.filter = '';
+}
 function drawDex() {
   const done = ORDER.filter((k) => S.dr[k] && S.dr[k].lv >= MAXLV).length;
   $('dexCount').textContent = `${done} / ${ORDER.length}`;
   $('dexGrid').innerHTML = ORDER.map((k) => {
     const d = S.dr[k];
-    if (!d) return `<div class="card lock"><img src="${A}${k}-adult.webp" alt=""><div class="nm">???</div><div class="sub">스타패스에서 만나요</div></div>`;
+    if (!d) return `<div class="card lock" data-s="${k}"><img src="${A}${k}-adult.webp" alt=""><div class="nm">???</div><div class="sub">눌러서 능력 보기</div></div>`;
     const adult = d.lv >= MAXLV;
     return `<button class="card ${S.active === k ? 'active' : ''}" data-k="${k}">${S.active === k ? '<span class="tagc">함께 싸우는 중</span>' : ''}<img src="${A}${k}-${adult ? 'adult' : 'baby'}.webp" alt=""><div class="nm">${DR[k].name} 드래곤</div><div class="sub">Lv.${d.lv} · ${adult ? '도감 완성 ★' : '아기'}</div></button>`;
   }).join('');
-  $('dexGrid').querySelectorAll('[data-k]').forEach((b) => b.onclick = () => { S.active = b.dataset.k; save(); sfx.tap(); toast(`${DR[S.active].name} 드래곤과 함께해요!`); drawDex(); });
+  $('dexGrid').querySelectorAll('[data-k],[data-s]').forEach((b) => b.onclick = () => { sfx.tap(); specModal(b.dataset.k || b.dataset.s); });
   if (done === ORDER.length && !S.allDone9) { S.allDone9 = true; save(); sfx.win(); modal('도감 완성!', `드래곤 ${ORDER.length}마리를 모두 어른으로 키웠어요. 최고의 드래곤 키우미!`, 'black-adult', [['야호!', null, 'gold']]); }
 }
 
