@@ -16,7 +16,7 @@
 <style>
 /* VOICE occasion: a kids' tablet home screen, bright and friendly
    IDEA the page behaves like a tablet home screen: wallpaper, app icons, a dock
-   PICTURE the icon grid over an illustrated wallpaper of the two brothers (bg.svg), dimmed
+   PICTURE the icon grid over an illustrated wallpaper of the two brothers (bg.jpg, by Chan), dimmed
    COLOUR sky #3fb6f5, grass #7ed957, sun #ffd23f; 다빛 blue #2f6bff, 다온 orange #ff8a1f
    TYPE Jua for everything (round, easy Korean letters)
    LAYOUT title strip, filter chips, icon grid filling the width; same on phone with 3 columns */
@@ -26,7 +26,7 @@
 html,body{height:100%}
 body{margin:0;background:var(--sky);color:var(--ink);font:18px/1.4 "Jua","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;user-select:none}
 .wall{position:fixed;inset:0;z-index:0;pointer-events:none}
-.wall{background:linear-gradient(180deg,rgba(8,70,140,.62) 0%,rgba(8,70,140,.4) 50%,rgba(8,70,140,.12) 100%),url(bg.svg) center bottom/cover no-repeat,#8fd3ff}
+.wall{background:linear-gradient(180deg,rgba(10,40,80,.66) 0%,rgba(10,40,80,.42) 45%,rgba(10,40,80,.18) 100%),url(bg.jpg) 50% 60%/cover no-repeat,#8fc7e8}
 .app{position:relative;z-index:1;min-height:100%;padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
 header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between}
 h1{margin:0;font-weight:400;font-size:clamp(32px,5vw,50px);line-height:1.05;letter-spacing:-.01em;color:#fff;text-shadow:0 3px 0 #0c305c}
