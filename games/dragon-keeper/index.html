@@ -186,7 +186,16 @@ const ZONES = [
   { id: 'sea',     name: '파도 바다', mons: ['jelly', 'crab'],         boss: 'octoboss',    bossName: '대왕 문어',     x: 58, y: 72, ball: '#38c8ff' },
   { id: 'thunder', name: '번개 산',   mons: ['cloudsheep', 'hedgehog'], boss: 'thunderboss', bossName: '천둥 구름 대왕', x: 74, y: 36, ball: '#fff04a' },
   { id: 'castle',  name: '어둠의 성', mons: ['ghost', 'shadowbat'],    boss: 'shadowboss',  bossName: '그림자 마왕',   x: 88, y: 70, ball: '#c08bff' },
+  { id: 'east', name: '동양 나라', mons: [], guards: ['hyeonmu', 'baekho', 'jujak', 'cheongryong'], boss: 'cheongryong', bossName: '사신', x: 54, y: 20, ball: '#7ad8ff', legend: 1 },
+  { id: 'sky',  name: '하늘섬',   mons: [], guards: ['pegasus', 'griffin', 'skywhale', 'thunderbird'], boss: 'thunderbird', bossName: '썬더버드', x: 86, y: 12, ball: '#fff04a', legend: 1 },
 ];
+const TEAM_NEED = 3;
+const GUARD = {
+  hyeonmu: { name: '현무', hp: 1400, ball: '#3affd0' }, baekho: { name: '백호', hp: 1500, ball: '#bff3ff' }, jujak: { name: '주작', hp: 1600, ball: '#ff6a1a', fly: 1 }, cheongryong: { name: '청룡', hp: 2000, ball: '#7ad8ff' },
+  pegasus: { name: '별빛 페가수스', hp: 1900, ball: '#c8a8ff' }, griffin: { name: '바람 그리핀', hp: 2000, ball: '#d8fff4' }, skywhale: { name: '구름 고래', hp: 2300, ball: '#9fe4ff', fly: 1 }, thunderbird: { name: '썬더버드', hp: 2500, ball: '#fff04a', fly: 1 },
+};
+const owned = () => ORDER.filter((k) => S.dr[k]);
+const teamOf = () => owned().filter((k) => k !== S.active).sort((a, b) => S.dr[b].lv - S.dr[a].lv).slice(0, 2);
 const MON_NAME = { slime: '말랑이', mushroom: '버섯통', lavaslime: '용암 말랑이', firebat: '불씨 박쥐', jelly: '둥둥 해파리', crab: '집게 꽃게', cloudsheep: '먹구름 양', hedgehog: '찌릿 고슴도치', ghost: '꼬마 유령', shadowbat: '그림자 박쥐' };
 const FLYING = { firebat: 1, shadowbat: 1, ghost: 1, jelly: 1 };
 const ULT_NEED = 20, MAXLV = 10, PER_STAGE = 10;
@@ -204,7 +213,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const IMG = {};
 const files = [];
 ORDER.forEach((k) => ['adult', 'baby', 'egg', 'ult'].forEach((m) => files.push(`${k}-${m}`)));
-ZONES.forEach((z) => { files.push('bg-' + z.id, z.boss); z.mons.forEach((m) => files.push(m)); });
+ZONES.forEach((z) => { files.push('bg-' + z.id); (z.guards || [z.boss]).forEach((m) => files.push(m)); z.mons.forEach((m) => files.push(m)); });
 let loaded = 0;
 const loadAll = () => Promise.all(files.map((f) => new Promise((res) => { const i = new Image(); i.onload = i.onerror = () => { loaded++; $('loadPct').textContent = Math.round((loaded / files.length) * 100) + '%'; res(); }; i.src = A + f + '.webp'; IMG[f] = i; })));
 const spriteOf = (k) => (S.dr[k].lv >= MAXLV ? `${k}-adult` : `${k}-baby`);
@@ -265,7 +274,7 @@ function drawMap() {
   const w = $('mapWrap');
   const pts = ZONES.map((z) => `${z.x},${z.y}`).join(' ');
   let h = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><defs><radialGradient id="isl"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".7" stop-color="#f2cf7a"/><stop offset="1" stop-color="#e0b25a"/></radialGradient></defs>`;
-  h += `<ellipse cx="52" cy="56" rx="50" ry="42" fill="url(#isl)"/><ellipse cx="52" cy="58" rx="46" ry="37" fill="#6cc24a" opacity=".85"/>`;
+  h += `<ellipse cx="52" cy="56" rx="50" ry="42" fill="url(#isl)"/><ellipse cx="52" cy="58" rx="46" ry="37" fill="#6cc24a" opacity=".85"/><ellipse cx="86" cy="14" rx="12" ry="7" fill="#fff" opacity=".9"/><ellipse cx="80" cy="16" rx="7" ry="5" fill="#fff" opacity=".8"/><ellipse cx="92" cy="16" rx="7" ry="5" fill="#fff" opacity=".8"/>`;
   h += `<polyline points="${pts}" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" style="stroke-width:5px"/></svg>`;
   ZONES.forEach((z, i) => {
     const lock = i > S.cleared, done = i < S.cleared;
@@ -276,6 +285,13 @@ function drawMap() {
     const i = +b.dataset.z; sfx.tap();
     if (i > S.cleared) { toast('앞 지역을 먼저 클리어해요!'); return; }
     const z = ZONES[i];
+    if (z.legend) {
+      const n = owned().length;
+      if (n < TEAM_NEED) { modal(`${i + 1}. ${z.name}`, `여기 몬스터는 너무 강해서 드래곤 한 마리로는 이길 수 없어요! 스타패스에서 알을 사서 드래곤 친구를 ${TEAM_NEED}마리 모아 오세요. (지금 ${n}마리)`, z.boss, [['스타패스 가기', () => show('shop'), 'gold'], ['돌아가기', null]]); return; }
+      const team = [S.active, ...teamOf()];
+      modal(`${i + 1}. ${z.name}`, `강력한 몬스터 4마리: ${z.guards.map((g) => GUARD[g].name).join(', ')}. 혼자 때리면 금방 회복하니까 친구 드래곤과 함께 공격해요! 팀: ${team.map((k) => DR[k].name).join(' · ')}`, z.boss, [['팀으로 출발!', () => startBattle(i), 'big'], ['돌아가기', null]]);
+      return;
+    }
     modal(`${i + 1}. ${z.name}`, `몬스터: ${z.mons.map((m) => MON_NAME[m]).join(', ')} · 보스: ${z.bossName}`, z.boss, [['출발!', () => startBattle(i), 'big'], ['돌아가기', null]]);
   }));
 }
@@ -347,10 +363,12 @@ function startBattle(zi) {
     zi, z: ZONES[zi], k, lv, adult: lv >= MAXLV, st,
     p: { x: 260, y: 560, face: 1, hp: st.hp, inv: 0, claw: 0, skillCd: 0, anim: 0, bob: 0 },
     mons: [], fx: [], shots: [], texts: [], spawned: 0, defeated: 0, boss: null, bossOut: false, over: false, paused: false, shake: 0, flash: 0, t: 0, spawnT: 1.2, coinsGot: 0,
+    gi: 0, team: [],
   };
+  if (G.z.legend) G.team = teamOf().map((fk, i) => { const fl = S.dr[fk].lv; return { k: fk, lv: fl, adult: fl >= MAXLV, st: stats(fk, fl), x: 140, y: i ? 640 : 480, face: 1, cd: 1 + i * 0.4, sk: 2 + i, anim: 0, bob: i }; });
   $('hudImg').src = A + spriteOf(k) + '.webp'; $('hudName').textContent = `${DR[k].name} Lv.${lv}`;
   $('skillName').textContent = DR[k].skill; $('bossBar').hidden = true;
-  banner(`${zi + 1}. ${G.z.name}`, 1400);
+  banner(G.z.legend ? `${zi + 1}. ${G.z.name} · 팀 배틀!` : `${zi + 1}. ${G.z.name}`, 1400);
   cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop);
   updHud();
 }
@@ -366,6 +384,11 @@ function updHud() {
   document.querySelectorAll('.coins').forEach((e) => (e.textContent = S.coins));
   if (G.boss) $('bossHp').style.width = Math.max(0, (G.boss.hp / G.boss.max) * 100) + '%';
 }
+function spawnGuard() {
+  const id = G.z.guards[G.gi], gd = GUARD[id];
+  const m = { id, boss: true, guard: 1, x: view.x1 + 100, y: rnd(GY0 + 60, GY1 - 40), hp: gd.hp, dmg: 22 + G.zi * 2, spd: 85, face: -1, hitT: 0, kb: 0, fly: !!gd.fly, ph: 0, shotT: 2.5, h: 300, hitBy: {}, regenT: 0 };
+  m.max = m.hp; G.mons.push(m); G.boss = m; G.bossOut = true; $('bossBar').hidden = false; $('bossName').textContent = `${gd.name} (${G.gi + 1}/4)`; sfx.boss(); banner(`${gd.name} 등장!`, 1500); G.shake = 0.5;
+}
 function spawn(boss = false) {
   const z = G.z, zi = G.zi;
   const id = boss ? z.boss : z.mons[Math.random() < 0.5 ? 0 : 1];
@@ -377,8 +400,8 @@ function spawn(boss = false) {
   else G.spawned++;
 }
 function inFront(m, range, band) { const p = G.p; const dx = (m.x - p.x) * p.face; return dx > -40 && dx < range && Math.abs(m.y - p.y) < band; }
-function damage(m, amt, kb = 120) {
-  if (m.dead) return; m.hp -= amt; m.hitT = 0.18; m.kb = kb * Math.sign(m.x - G.p.x || 1) * (m.boss ? 0.25 : 1);
+function damage(m, amt, kb = 120, src) {
+  if (m.dead) return; if (m.hitBy) m.hitBy[src || G.k] = G.t; m.hp -= amt; m.hitT = 0.18; m.kb = kb * Math.sign(m.x - G.p.x || 1) * (m.boss ? 0.25 : 1);
   G.texts.push({ x: m.x, y: m.y - m.h * depth(m.y) - 10, t: 0.9, s: '-' + Math.round(amt), c: '#ffd23a' }); sfx.hit();
   for (let i = 0; i < 8; i++) G.fx.push({ k: 'spark', x: m.x, y: m.y - m.h * 0.5, vx: rnd(-200, 200), vy: rnd(-260, -40), t: rnd(0.3, 0.6), c: '#fff6a0', r: rnd(2, 5) });
   if (m.hp <= 0) defeat(m);
@@ -386,12 +409,16 @@ function damage(m, amt, kb = 120) {
 function defeat(m) {
   m.dead = true; sfx.pop();
   for (let i = 0; i < (m.boss ? 60 : 22); i++) G.fx.push({ k: 'star', x: m.x + rnd(-30, 30), y: m.y - m.h * 0.45 + rnd(-30, 30), vx: rnd(-260, 260), vy: rnd(-320, 60), t: rnd(0.5, 1.1), c: ['#ffd23a', '#ffffff', '#ff9ec8', '#9fe4ff'][i % 4], r: rnd(5, 11) });
-  const n = m.boss ? 30 : 2 + (Math.random() < 0.5 ? 1 : 0);
+  const n = m.guard ? 40 : m.boss ? 30 : 2 + (Math.random() < 0.5 ? 1 : 0);
   S.coins += n; G.coinsGot += n; setTimeout(sfx.coin, 120);
   G.texts.push({ x: m.x, y: m.y - m.h * 0.9, t: 1.1, s: '코인 +' + n, c: '#ffe36b' });
   S.gauge = Math.min(ULT_NEED, S.gauge + (m.boss ? 5 : 1));
   if (!m.boss) G.defeated++;
   save(); updHud();
+  if (m.guard) { G.boss = null; G.gi++; $('bossBar').hidden = true;
+    if (G.gi >= G.z.guards.length) setTimeout(stageClear, 900);
+    else { G.p.hp = Math.min(G.st.hp, G.p.hp + Math.round(G.st.hp * 0.6)); G.texts.push({ x: G.p.x, y: G.p.y - 230, t: 1.2, s: '친구들의 응원! 체력 회복', c: '#8f8' }); G.guardT = 2.2; updHud(); }
+    return; }
   if (m.boss) setTimeout(stageClear, 900);
 }
 function doClaw() {
@@ -432,9 +459,10 @@ function hurtPlayer(d) {
 function stageClear() {
   if (!G || G.over) return; G.over = true; music(null); sfx.win();
   const first = G.zi === S.cleared && S.cleared < ZONES.length; if (first) S.cleared++;
-  const bonus = 50; S.coins += bonus; save();
+  const bonus = G.z.legend ? 100 : 50; S.coins += bonus; save();
   const allClear = S.cleared >= ZONES.length && first;
-  modal(allClear ? '드래곤 섬을 구했어요!' : '클리어!', allClear ? `그림자 마왕을 물리쳤어요! 이제 도감을 완성해 봐요. 보너스 코인 ${bonus}개!` : `${G.z.bossName}을(를) 물리쳤어요! 보너스 코인 ${bonus}개${first && S.cleared < ZONES.length ? ` · 새 지역 '${ZONES[S.cleared].name}'이 열렸어요` : ''}`, `${G.k}-${G.adult ? 'adult' : 'baby'}`, [['지도로', () => show('map'), 'gold']]);
+  const castleFirst = first && G.z.id === 'castle';
+  modal(allClear ? '전설의 드래곤 팀!' : castleFirst ? '드래곤 섬을 구했어요!' : '클리어!', allClear ? `썬더버드까지 물리쳤어요! 이제 도감을 완성해 봐요. 보너스 코인 ${bonus}개!` : castleFirst ? `그림자 마왕을 물리쳤어요! 보너스 코인 ${bonus}개 · 그런데 지도에 새 땅 '동양 나라'가 나타났어요. 드래곤 ${TEAM_NEED}마리가 팀으로 가야 해요!` : G.z.legend ? `강력한 몬스터 4마리를 팀으로 물리쳤어요! 보너스 코인 ${bonus}개${first && S.cleared < ZONES.length ? ` · 새 지역 '${ZONES[S.cleared].name}'이 열렸어요` : ''}` : `${G.z.bossName}을(를) 물리쳤어요! 보너스 코인 ${bonus}개${first && S.cleared < ZONES.length ? ` · 새 지역 '${ZONES[S.cleared].name}'이 열렸어요` : ''}`, `${G.k}-${G.adult ? 'adult' : 'baby'}`, [['지도로', () => show('map'), 'gold']]);
 }
 
 function loop(now) {
@@ -455,19 +483,26 @@ function update(dt) {
     G.spawnT -= dt;
     const alive = G.mons.filter((m) => !m.dead && !m.boss).length;
     if (G.spawned < PER_STAGE && G.spawnT <= 0 && alive < 3 + Math.min(2, G.zi)) { spawn(); G.spawnT = rnd(1.0, 2.2); }
-    if (!G.bossOut && G.defeated >= PER_STAGE) spawn(true);
+    if (G.z.legend) { if (!G.boss && G.gi < G.z.guards.length) { G.guardT = (G.guardT ?? 0.8) - dt; if (G.guardT <= 0) { G.guardT = 0; spawnGuard(); } } }
+    else if (!G.bossOut && G.defeated >= PER_STAGE) spawn(true);
+    updTeam(dt);
   }
   for (const m of G.mons) {
     if (m.dead) continue;
     m.hitT = Math.max(0, m.hitT - dt); m.ph += dt * 4;
+    if (m.guard && !G.over) { // 혼자 때리면 회복! 드래곤 2마리 이상이 함께 때려야 회복을 멈춰요
+      const hitters = Object.values(m.hitBy).filter((t) => G.t - t < 2.2).length; m.team = hitters >= 2;
+      if (!m.team && m.hp < m.max) { m.hp = Math.min(m.max, m.hp + m.max * 0.07 * dt); m.regenT -= dt; if (m.regenT <= 0) { m.regenT = 0.8; G.texts.push({ x: m.x + rnd(-40, 40), y: m.y - m.h * depth(m.y) - 20, t: 0.8, s: '회복 +', c: '#7cff9a' }); } }
+    }
     if (m.kb) { m.x += m.kb * dt * 3; m.kb *= Math.pow(0.02, dt); if (Math.abs(m.kb) < 5) m.kb = 0; }
     const dx = p.x - m.x, dy = p.y - m.y, dist = Math.hypot(dx, dy);
     m.face = dx > 0 ? 1 : -1;
     const stop = m.boss ? 150 : 70;
     if (!G.over && dist > stop && m.hitT <= 0) { m.x += (dx / dist) * m.spd * dt; m.y += (dy / dist) * m.spd * 0.7 * dt; }
     m.y = Math.max(GY0, Math.min(GY1, m.y));
+    if (m.boss) { if (m.x < view.x1 - 140) m.in = 1; if (m.in) m.x = Math.max(view.x0 + 140, Math.min(view.x1 - 140, m.x)); }
     if (!G.over && Math.abs(dx) < (m.boss ? 170 : 85) && Math.abs(dy) < (m.boss ? 70 : 45)) hurtPlayer(m.dmg);
-    if (m.boss && !G.over) { m.shotT -= dt; if (m.shotT <= 0) { m.shotT = rnd(2.2, 3.4); G.fx.push({ k: 'ball', x: m.x - m.face * -60, y: m.y - 140, tx: p.x, ty: p.y - 90, t: 3, c: G.z.ball, vx: 0, vy: 0 }); const b = G.fx[G.fx.length - 1]; const L = Math.hypot(b.tx - b.x, b.ty - b.y) || 1; b.vx = ((b.tx - b.x) / L) * 330; b.vy = ((b.ty - b.y) / L) * 330; } }
+    if (m.boss && !G.over) { m.shotT -= dt; if (m.shotT <= 0) { m.shotT = rnd(2.2, 3.4); G.fx.push({ k: 'ball', x: m.x - m.face * -60, y: m.y - 140, tx: p.x, ty: p.y - 90, t: 3, c: m.guard ? GUARD[m.id].ball : G.z.ball, vx: 0, vy: 0 }); const b = G.fx[G.fx.length - 1]; const L = Math.hypot(b.tx - b.x, b.ty - b.y) || 1; b.vx = ((b.tx - b.x) / L) * 330; b.vy = ((b.ty - b.y) / L) * 330; } }
   }
   G.mons = G.mons.filter((m) => !m.dead || false);
   for (const f of G.fx) {
@@ -481,11 +516,30 @@ function update(dt) {
   G.shake = Math.max(0, G.shake - dt); G.flash = Math.max(0, G.flash - dt);
   if (Math.random() < dt * 4) updHud();
 }
+function updTeam(dt) {
+  const p = G.p;
+  G.team.forEach((f, i) => {
+    f.cd -= dt; f.sk -= dt; f.anim = Math.max(0, f.anim - dt);
+    const tgt = G.mons.filter((m) => !m.dead).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0];
+    let tx = p.x - p.face * (130 + i * 40), ty = p.y + (i ? 80 : -80);
+    if (tgt) { const side = f.x < tgt.x ? -1 : 1; tx = tgt.x + side * (tgt.boss ? 200 : 110); ty = tgt.y + (i ? 50 : -50); }
+    ty = Math.max(GY0, Math.min(GY1, ty)); tx = Math.max(view.x0 + 60, Math.min(view.x1 - 60, tx));
+    const dx = tx - f.x, dy = ty - f.y, L = Math.hypot(dx, dy), sp = f.st.spd * 0.9;
+    if (L > 8) { f.x += (dx / L) * Math.min(L, sp * dt); f.y += (dy / L) * Math.min(L, sp * 0.7 * dt); f.bob += 12 * dt; } else f.bob += 3 * dt;
+    if (tgt) f.face = tgt.x > f.x ? 1 : -1; else if (Math.abs(dx) > 10) f.face = Math.sign(dx);
+    if (tgt && Math.abs(tgt.x - f.x) < (tgt.boss ? 280 : 190) && Math.abs(tgt.y - f.y) < 120) {
+      if (f.sk <= 0) { f.sk = rnd(3.2, 4.2); f.anim = 0.4; const my = f.y - (f.adult ? 150 : 105) * depth(f.y); G.shots.push({ k: f.k, x: f.x + f.face * 90, y: my, face: f.face, t: 0.6, max: 0.6, range: 420, c: DR[f.k].c, gy: f.y }); setTimeout(() => { if (G && !G.over && !tgt.dead) damage(tgt, f.st.pow * 3, 200, f.k); }, 160); }
+      else if (f.cd <= 0) { f.cd = rnd(0.6, 0.8); f.anim = 0.2; G.fx.push({ k: 'slash', x: tgt.x - f.face * 30, y: tgt.y - 110, face: f.face, t: 0.25, c: DR[f.k].c }); damage(tgt, f.st.pow, 80, f.k); }
+    }
+  });
+}
+const WHITE = new Map();
+function whiteOf(img) { let c = WHITE.get(img); if (!c) { c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); WHITE.set(img, c); } return c; }
 function drawSprite(img, x, y, h, face, alpha = 1, flashW = 0, srcFace = 1) {
   if (!img || !img.width) return; const s = h / img.height, w = img.width * s;
   ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); if (face !== srcFace) ctx.scale(-1, 1);
   ctx.drawImage(img, -w / 2, -h, w, h);
-  if (flashW) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = `rgba(255,255,255,${flashW})`; ctx.fillRect(-w / 2, -h, w, h); }
+  if (flashW) { ctx.globalAlpha = alpha * flashW; ctx.drawImage(whiteOf(img), -w / 2, -h, w, h); }
   ctx.restore();
 }
 function draw() {
@@ -494,9 +548,14 @@ function draw() {
   ctx.setTransform(v.s, 0, 0, v.s, v.ox + rnd(-sh, sh) * v.s, v.oy + rnd(-sh, sh) * v.s);
   const bg = IMG['bg-' + G.z.id]; if (bg.width) { const bw = Math.max(WW, view.x1 - view.x0 + 20), bh = bw * bg.height / bg.width; ctx.drawImage(bg, (WW - bw) / 2, (WH - bh) * 0.6, bw, bh); }
   // entities sorted by y
-  const ents = [...G.mons.map((m) => ({ y: m.y, m })), { y: G.p.y, p: 1 }].sort((a, b) => a.y - b.y);
+  const ents = [...G.mons.map((m) => ({ y: m.y, m })), { y: G.p.y, p: 1 }, ...G.team.map((f) => ({ y: f.y, f }))].sort((a, b) => a.y - b.y);
   for (const e of ents) {
-    if (e.p) {
+    if (e.f) {
+      const f = e.f, d = depth(f.y), h = (f.adult ? 220 : 150) * d, bob = Math.sin(f.bob) * 4, lunge = f.anim > 0 ? f.face * 12 : 0;
+      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, 75 * d, 15 * d, 0, 0, 7); ctx.fill();
+      drawSprite(IMG[`${f.k}-${f.adult ? 'adult' : 'baby'}`], f.x + lunge, f.y + bob, h, f.face, 1, 0, 1);
+      ctx.font = '22px Jua, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#000a'; ctx.strokeText(DR[f.k].name, f.x, f.y + 26); ctx.fillStyle = DR[f.k].c; ctx.fillText(DR[f.k].name, f.x, f.y + 26);
+    } else if (e.p) {
       const p = G.p, k = G.k, img = IMG[spriteOf(k)], d = depth(p.y);
       const h = (G.adult ? 250 : 175) * d, bob = Math.sin(p.bob) * 4, lunge = p.anim > 0 ? p.face * 14 : 0;
       ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 90 * d, 18 * d, 0, 0, 7); ctx.fill();
@@ -506,6 +565,7 @@ function draw() {
       const hover = m.fly ? 60 + Math.sin(m.ph) * 12 : Math.abs(Math.sin(m.ph)) * -6;
       ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(m.x, m.y, (m.boss ? 120 : 45) * d, (m.boss ? 22 : 10) * d, 0, 0, 7); ctx.fill();
       drawSprite(img, m.x, m.y - hover, m.h * d, m.face, 1, m.hitT > 0 ? 0.7 : 0, -1);
+      if (m.guard) { ctx.save(); ctx.globalAlpha = m.team ? 0.15 : 0.35 + Math.sin(G.t * 6) * 0.1; ctx.strokeStyle = m.team ? '#ffffff' : '#7cff9a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(m.x, m.y - m.h * d * 0.5 - hover, m.h * d * 0.62, m.h * d * 0.6, 0, 0, 7); ctx.stroke(); ctx.restore(); }
       if (!m.boss) { const w = 70 * d; ctx.fillStyle = '#0008'; ctx.fillRect(m.x - w / 2, m.y - m.h * d - hover - 14, w, 7); ctx.fillStyle = '#ff5a6a'; ctx.fillRect(m.x - w / 2, m.y - m.h * d - hover - 14, w * Math.max(0, m.hp / m.max), 7); }
     }
   }
