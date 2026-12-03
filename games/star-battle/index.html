@@ -8,7 +8,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
-<link rel="icon" href="thumb.png">
 <style>
 /* VOICE occasion: a kid's tablet game, bright and bouncy
    IDEA the real game 다온이 designed, full screen, played by touch
@@ -90,8 +89,25 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
 @keyframes spark{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
 .burst{position:absolute;inset:-30%;background:repeating-conic-gradient(rgba(255,255,255,.22) 0 8deg,transparent 8deg 20deg);animation:spin 12s linear infinite;pointer-events:none}
 @keyframes spin{to{transform:rotate(360deg)}}
-.home-btns{position:absolute;right:calc(env(safe-area-inset-right,0px) + 4%);top:22%;display:flex;flex-direction:column;gap:calc(var(--u)*2);width:26%;z-index:4}
-.home-btns button{font-size:calc(var(--u)*3.8);min-height:calc(var(--u)*10)}
+.home-btns{position:absolute;right:calc(env(safe-area-inset-right,0px) + 4%);top:17%;display:flex;flex-direction:column;gap:calc(var(--u)*1.6);width:26%;z-index:4}
+.home-btns button{font-size:calc(var(--u)*3.8);min-height:calc(var(--u)*8.6)}
+.sheet{position:relative}
+.xbtn{position:sticky;top:0;float:right;margin:calc(var(--u)*-1.2) calc(var(--u)*-1.2) 0 calc(var(--u)*1);width:calc(var(--u)*7);height:calc(var(--u)*7);min-width:48px;min-height:48px;padding:0;border-radius:50%;background:#ff5a8a;font-size:calc(var(--u)*3.4);display:grid;place-items:center;z-index:3}
+.hub{background:#3fbf6f;font-size:calc(var(--u)*2.4)!important;min-height:calc(var(--u)*6)!important}
+.peek{position:absolute;overflow:hidden;pointer-events:none}
+.peek img{position:absolute;animation:peek 2.4s ease-in-out infinite;transform:translateY(calc(var(--gw)*.08))}
+@keyframes peek{0%,100%{transform:translateY(calc(var(--gw)*.16))}45%,60%{transform:translateY(0)}}
+.mapname{position:absolute;right:calc(env(safe-area-inset-right,0px) + 3%);bottom:calc(env(safe-area-inset-bottom,0px) + 4%);font-size:calc(var(--u)*3);z-index:5}
+.mapcard{cursor:pointer;padding:0;overflow:hidden;gap:0;border-width:calc(var(--u)*.4)}
+.mapcard .mbg{width:100%;aspect-ratio:1.7;background-size:cover;background-position:center 70%;position:relative}
+.mapcard .mbg .num{position:absolute;left:6px;top:6px;background:rgba(26,18,64,.8);color:#fff;border-radius:99px;padding:2px 10px;font-size:.85em}
+.mapcard .mons{display:flex;justify-content:center;gap:2px;padding:4px 6px 0}
+.mapcard .mons span{position:relative;width:calc(var(--u)*7);height:calc(var(--u)*6);min-width:44px;min-height:38px;overflow:hidden}
+.mapcard .mons img{inset:0;width:100%;height:100%;object-fit:contain;transform:scale(2.3) translateY(6%)}
+.mapcard .mons .unk img{filter:brightness(0) opacity(.4)}
+.mapcard .mn{padding:4px 8px 10px}
+.mapcard.lock{cursor:default}.mapcard.lock .mbg{filter:grayscale(1) brightness(.5)}
+.mapcard.boss{border-color:#ff7a2a;background:#fff1e6}
 @media (orientation:portrait){
  #homeTitle{right:0!important;top:12%!important}
  .tip{left:4%;right:4%}
@@ -100,7 +116,7 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
  .cmd{left:4%;right:4%;width:auto}
  .hpbox{width:44%}
 }
-@media(prefers-reduced-motion:reduce){.burst,.shake,.lungeR,.lungeL{animation:none}}
+@media(prefers-reduced-motion:reduce){.burst,.shake,.lungeR,.lungeL,.peek img{animation:none}}
 </style>
 
 <div id="game">
@@ -114,6 +130,7 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
    <div style="font-size:calc(var(--u)*3);text-shadow:0 2px 0 #3a1a6a">다온이가 만든 몬스터 게임</div>
    <button class="o" id="startBtn" style="font-size:calc(var(--u)*4.5);padding:calc(var(--u)*1.5) calc(var(--u)*6)">시작하기</button>
    <button class="gr" id="resetBtn" style="font-size:calc(var(--u)*2.2)">처음부터 다시 하기</button>
+   <button class="hub" data-hub>게임창작소로 가기</button>
   </div>
  </section>
 
@@ -128,6 +145,7 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
    <button class="p" data-go="shop">상점가기</button>
    <button class="b" data-go="dex">도감</button>
    <button class="v" data-go="team">내 몬스터</button>
+   <button class="hub" data-hub style="grid-column:1/-1">게임창작소로 가기</button>
   </div>
  </section>
 
@@ -135,6 +153,7 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
  <section class="scr" id="s-explore" hidden style="background-image:url(bg/forest.jpg)">
   <div id="field" style="position:absolute;inset:0"></div>
   <div class="pad" id="pad"><div class="knob" id="knob"></div></div>
+  <div class="mapname panel" id="mapName"></div>
  </section>
 
  <!-- battle -->
@@ -162,8 +181,9 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
 <script>
 {
 // ---------- data ----------
-const TYPES={불:'#ff6a2a',물:'#2f9bff',풀:'#3fbf4f',강철:'#8f9db3',비행:'#5cc8f0'};
-const STRONG={불:['풀'],풀:['물'],물:['불'],비행:['풀'],강철:[]};
+const TYPES={불:'#ff6a2a',물:'#2f9bff',풀:'#3fbf4f',강철:'#8f9db3',비행:'#5cc8f0',전기:'#f0b800',에스퍼:'#d05aff'};
+// 불↔강철 서로 약점, 전기는 물·비행에 강함, 에스퍼는 강철·전기에 강함, 비행은 풀·에스퍼에 강함
+const STRONG={불:['풀','강철'],풀:['물'],물:['불'],비행:['풀','에스퍼'],강철:['불'],전기:['물','비행'],에스퍼:['강철','전기']};
 const M={
  hwa:{n:'화염이',t:'불',st:1,hp:30,atk:90,b:['불꽃 할퀴기',30],s:['용암대포','dmg'],evo:'bul',need:10},
  bul:{n:'불꽃이',t:'불',st:2,hp:50,atk:160,b:['화염 할퀴기',50],s:['모으기','dmg']},
@@ -171,12 +191,34 @@ const M={
  ddak:{n:'딱딱이',t:'물',st:2,hp:70,atk:80,b:['단단 박치기',35],s:['빅대포','dmg']},
  ja:{n:'자연이',t:'풀',st:1,hp:100,atk:60,b:['덩굴 때리기',20],s:['덩굴회복','heal',30],evo:'pul',need:50},
  pul:{n:'풀숲이',t:'풀',st:2,hp:130,atk:140,b:['덩굴 채찍',35],s:['다이맥스 회복','heal',60]},
- cheol:{n:'철이',t:'강철',st:1,hp:200,atk:100,b:['몸통 밀기',15],s:['누르기','dmg'],evo:'gang',need:300},
+ cheol:{n:'철이',t:'강철',st:1,hp:200,atk:100,b:['몸통 밀기',15],s:['누르기','dmg'],evo:'gang',need:20},
  gang:{n:'강철이',t:'강철',st:2,hp:300,atk:150,b:['강철 꼬리치기',25],s:['찍어버리기','dmg']},
  bi:{n:'비행이',t:'비행',st:1,hp:10,atk:30,b:['콕콕 쪼기',25],s:['바람','dmg'],evo:'gu',need:1},
- gu:{n:'구름이',t:'비행',st:2,hp:30,atk:50,b:['날개 치기',40],s:['둥실','guard']}
+ gu:{n:'구름이',t:'비행',st:2,hp:30,atk:50,b:['날개 치기',40],s:['둥실둥실','guard']},
+ jji:{n:'찌릿이',t:'전기',st:1,hp:40,atk:70,b:['찌릿 콕',25],s:['번개볼','dmg'],evo:'beon',need:2},
+ beon:{n:'번쩍이',t:'전기',st:2,hp:70,atk:120,b:['번쩍 펀치',40],s:['천둥번개','dmg']},
+ mong:{n:'몽글이',t:'에스퍼',st:1,hp:60,atk:60,b:['염동 톡',20],s:['별빛 파동','dmg'],evo:'uju',need:15},
+ uju:{n:'우주니',t:'에스퍼',st:2,hp:100,atk:130,b:['염동 펀치',40],s:['우주 파동','dmg']},
+ yong:{n:'용암이',t:'불',st:2,boss:1,hp:500,atk:200,b:['용암 펀치',60],s:['대분화','dmg']}
 };
-const ORDER=['bi','gu','hwa','bul','mal','ddak','ja','pul','cheol','gang'];
+const ORDER=['bi','gu','hwa','bul','mal','ddak','ja','pul','cheol','gang','jji','beon','mong','uju'];
+// 맵: 탐험 배경, 배틀 배경, 나오는 몬스터, 풀숲 색
+const MAPS=[
+ {n:'햇살 숲',ex:'forest',bt:'battle',pool:['bi','ja','mal'],tint:''},
+ {n:'꽃밭 언덕',ex:'flower-explore',bt:'flower-battle',pool:['ja','bi','mong'],tint:'hue-rotate(-12deg) saturate(1.2)'},
+ {n:'파란 호수',ex:'lake-explore',bt:'lake-battle',pool:['mal','ddak','jji'],tint:''},
+ {n:'화산 마을',ex:'volcano-explore',bt:'volcano-battle',pool:['hwa','bul','cheol'],tint:'hue-rotate(-45deg) saturate(.8) brightness(.9)'},
+ {n:'강철 광산',ex:'mine-explore',bt:'mine-battle',pool:['cheol','gang','jji'],tint:'saturate(.35) brightness(1.05)'},
+ {n:'구름 하늘섬',ex:'sky-explore',bt:'sky-battle',pool:['bi','gu','mong'],tint:'saturate(.25) brightness(1.5)'},
+ {n:'번개 들판',ex:'thunder-explore',bt:'thunder-battle',pool:['jji','beon','mal'],tint:'hue-rotate(-30deg) saturate(1.1)'},
+ {n:'별빛 신전',ex:'temple-explore',bt:'temple-battle',pool:['mong','uju','bi'],tint:'hue-rotate(150deg) brightness(.95)'},
+ {n:'깊은 정글',ex:'jungle-explore',bt:'jungle-battle',pool:['ja','pul','hwa'],tint:'brightness(.85) saturate(1.2)'},
+ {n:'눈꽃 산',ex:'snow-explore',bt:'snow-battle',pool:['mal','cheol','uju'],tint:'saturate(.2) brightness(1.6)'},
+ {n:'용암 꼭대기',ex:'lava-explore',bt:'lava-battle',pool:['yong'],tint:'hue-rotate(-90deg) saturate(.7) brightness(.55)',boss:1}
+];
+// 몬스터 그림에서 몸이 있는 영역 [왼,위,오른,아래] (머리 살짝 보이기용)
+const BOX={hwa:[.246,.29,.696,.781],bul:[.108,.131,.779,.792],mal:[.254,.335,.675,.783],ddak:[.16,.2,.773,.794],ja:[.221,.29,.713,.781],pul:[.077,.148,.808,.8],cheol:[.25,.352,.675,.783],gang:[.081,.235,.785,.798],bi:[.254,.408,.662,.773],gu:[.04,.26,.767,.779],jji:[.252,.356,.677,.781],beon:[.148,.146,.771,.792],mong:[.221,.327,.702,.754],uju:[.094,.177,.817,.76],yong:[.152,.281,.783,.792]};
+const HUB='https://praisepark.github.io/dabit-daon-games/';
 const BALLS={m:{n:'몬스터볼',c:'b1',p:.1},s:{n:'슈퍼볼',c:'b2',p:.5},x:{n:'마스터볼',c:'b3',p:.8}};
 const img=(id,p='idle')=>`characters/${id}-${p}.png`;
 const $=id=>document.getElementById(id);
@@ -185,13 +227,15 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const rand=(a,b)=>a+Math.random()*(b-a);
 
 // ---------- save ----------
-const fresh=()=>({gems:10,coins:10000,star:10,rain:5,balls:{m:0,s:0,x:0},party:['bi'],lead:0,dex:{bi:1},badge:0,tips:{}});
+const fresh=()=>({ver:2,gems:30,coins:10000,star:10,rain:5,balls:{m:0,s:0,x:0},party:['bi'],lead:0,dex:{bi:1},badge:0,boss:0,map:0,tips:{}});
+function migrate(){if(!S.ver){S.gems+=20;S.ver=2}}
 let S=fresh();
 const KEY='starbattle-save-v1';
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.party)S=Object.assign(fresh(),d)}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.party){S=Object.assign(fresh(),d);if(!d.ver)S.ver=0}}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 window.claude?.hot?.snapshot?.(()=>S);
 const hd=window.claude?.hot?.data;if(hd&&hd.party)S=Object.assign(fresh(),hd);else load();
+migrate();save();
 
 // ---------- audio ----------
 const A={ctx:null,master:null,music:null,sfx:null,muted:false,timer:null,track:null};
@@ -321,7 +365,7 @@ const SHOP=[
 const costHtml=([w,v])=>`<span class="price"><i class="ic ${w==='coins'?'coin':'gem'}"></i>${v}</span>`;
 function openShop(){
  playSong('shop');
- overlay(`<div class="sheet"><h2>스타 상점</h2><div class="grid">${SHOP.map((it,i)=>`<div class="card"><div class="pic" style="display:grid;place-items:center;aspect-ratio:1.6">${it.pic}</div><div>${it.n}</div><div class="stat">${it.d}</div><button class="${S[it.cost[0]]>=it.cost[1]?'o':'gr'}" data-buy="${i}" ${S[it.cost[0]]>=it.cost[1]?'':'disabled'}>${costHtml(it.cost)}</button></div>`).join('')}</div><div class="row" style="margin-top:2vh"><button class="b" data-close>닫기</button></div></div>`);
+ overlay(`<div class="sheet"><button class="xbtn" data-close aria-label="닫기">✕</button><h2>스타 상점</h2><div class="grid">${SHOP.map((it,i)=>`<div class="card"><div class="pic" style="display:grid;place-items:center;aspect-ratio:1.6">${it.pic}</div><div>${it.n}</div><div class="stat">${it.d}</div><button class="${S[it.cost[0]]>=it.cost[1]?'o':'gr'}" data-buy="${i}" ${S[it.cost[0]]>=it.cost[1]?'':'disabled'}>${costHtml(it.cost)}</button></div>`).join('')}</div><div class="row" style="margin-top:2vh"><button class="b" data-close>닫기</button></div></div>`);
 }
 function buy(i){
  const it=SHOP[i],[w,v]=it.cost;if(S[w]<v){sfx('no');return}
@@ -334,16 +378,16 @@ function buy(i){
 // ---------- dex ----------
 function openDex(){
  const got=ORDER.filter(id=>S.dex[id]).length;
- if(got===10&&!S.badge){S.badge=1;save();sfx('badge')}
- overlay(`<div class="sheet"><h2>도감 <span style="color:#ff8a1f">${got} / 10</span>${S.badge?' <span style="font-size:.7em;background:linear-gradient(#fff3a0,#ffc928);color:#6a4a00;border-radius:99px;padding:4px 14px">★ 황금 별 배지</span>':''}</h2>
- <div class="grid">${ORDER.map(id=>{const m=M[id],g=S.dex[id];return `<div class="card ${g?'':'no'}"><span class="tag" style="background:${g?TYPES[m.t]:'#7a849a'}">${g?m.t:'?'}</span><div class="pic"><img src="${img(id)}" alt="${g?m.n:'아직 모름'}"></div><div>${g?m.n:'???'}</div>${g?`<div class="stat">체력 ${m.hp} · 공격력 ${m.atk}<br>${m.b[0]} ${m.b[1]} · ${m.s[0]}</div>`:'<div class="stat">아직 못 만났어요</div>'}</div>`}).join('')}</div>
+ if(got===ORDER.length&&!S.badge){S.badge=1;save();sfx('badge')}
+ overlay(`<div class="sheet"><button class="xbtn" data-close aria-label="닫기">✕</button><h2>도감 <span style="color:#ff8a1f">${got} / ${ORDER.length}</span>${S.badge?' <span style="font-size:.7em;background:linear-gradient(#fff3a0,#ffc928);color:#6a4a00;border-radius:99px;padding:4px 14px">★ 황금 별 배지</span>':''}</h2>
+ <div class="grid">${ORDER.map(id=>{const m=M[id],g=S.dex[id];return `<div class="card ${g?'':'no'}"><span class="tag" style="background:${g?TYPES[m.t]:'#7a849a'}">${g?m.t:'?'}</span><div class="pic"><img src="${img(id)}" alt="${g?m.n:'아직 모름'}"></div><div>${g?m.n:'???'}</div>${g?`<div class="stat">체력 ${m.hp} · 공격력 ${m.atk}<br>${m.b[0]} ${m.b[1]} · ${m.s[0]}</div>`:'<div class="stat">아직 못 만났어요</div>'}</div>`}).join('')}${(()=>{const m=M.yong,g=S.dex.yong;return `<div class="card ${g?'':'no'}" style="border-color:#ff7a2a;background:#fff1e6"><span class="tag" style="background:#d0401a">보스</span><div class="pic"><img src="${img('yong')}" alt="${g?m.n:'보스'}"></div><div>${g?m.n:'??? 보스'}</div><div class="stat">${g?`체력 ${m.hp} · 공격력 ${m.atk}<br>${m.b[0]} ${m.b[1]} · ${m.s[0]}`:S.badge?'용암 꼭대기에서 기다리고 있어요!':'황금 별 배지를 받으면 나타나요'}</div></div>`})()}</div>
  <div class="row" style="margin-top:2vh"><button class="b" data-close>닫기</button></div></div>`);
 }
 
 // ---------- team / evolve ----------
 const pts=()=>S.star+S.rain*2;
 function openTeam(){
- overlay(`<div class="sheet"><h2>내 몬스터</h2><p style="margin:0 0 1.5vh;font-size:calc(var(--u)*2.6)">진화 재료: <i class="ic red"></i> 스타드링크 ${S.star}개 · <i class="ic rain"></i> 레인보우 ${S.rain}개 (레인보우 1개 = 스타드링크 2개)</p>
+ overlay(`<div class="sheet"><button class="xbtn" data-close aria-label="닫기">✕</button><h2>내 몬스터</h2><p style="margin:0 0 1.5vh;font-size:calc(var(--u)*2.6)">진화 재료: <i class="ic red"></i> 스타드링크 ${S.star}개 · <i class="ic rain"></i> 레인보우 ${S.rain}개 (레인보우 1개 = 스타드링크 2개)</p>
  <div class="grid">${S.party.map((id,i)=>{const m=M[id];const can=m.evo&&pts()>=m.need;return `<div class="card"><span class="tag" style="background:${TYPES[m.t]}">${m.t}</span><div class="pic"><img src="${img(id)}" alt="${m.n}"></div><div>${m.n}${i===S.lead?' <span style="color:#ff8a1f">★대장</span>':''}</div><div class="stat">체력 ${m.hp} · 공격력 ${m.atk}</div>
  ${i!==S.lead?`<button class="b" data-lead="${i}">대장으로 하기</button>`:''}
  ${m.evo?`<button class="${can?'v':'gr'}" data-evo="${i}" ${can?'':'disabled'}>${M[m.evo].n}(으)로 진화<br><small>스타드링크 ${m.need}개 필요</small></button>`:'<div class="stat">다 진화했어요!</div>'}</div>`}).join('')}</div>
@@ -365,12 +409,28 @@ async function evolve(i){
 
 // ---------- explore ----------
 window.__EX=null;const EX={x:35,y:78,vx:0,vy:0,raf:0,last:0,grass:[],cool:0,busy:false,target:null,stepT:0};
-function startExplore(){window.__EX=EX;
- if(EX.raf)cancelAnimationFrame(EX.raf);
+function openMaps(){
+ playSong('explore');
+ overlay(`<div class="sheet"><button class="xbtn" data-close aria-label="닫기">✕</button><h2>어디로 탐험할까요?</h2><div class="grid">${MAPS.map((m,i)=>{const lock=m.boss&&!S.badge;return `<div class="card mapcard ${m.boss?'boss':''} ${lock?'lock':''}" ${lock?'':`data-map="${i}" role="button" tabindex="0"`}><div class="mbg" style="background-image:url(bg/${m.ex}.jpg)"><span class="num">${m.boss?'보스':i+1}</span></div><div class="mons">${m.pool.map(id=>`<span class="${S.dex[id]?'':'unk'}"><img src="${img(id)}" alt="${S.dex[id]?M[id].n:'???'}"></span>`).join('')}</div><div class="mn">${m.n}${lock?'<div class="stat">황금 별 배지를 받으면 열려요</div>':m.boss?'<div class="stat" style="color:#d0401a">보스 용암이가 살아요!</div>':''}</div></div>`}).join('')}</div></div>`);
+}
+function peekHtml(id,x,y,s){
+ // grass width = gw; show only the top of the monster's head above the grass
+ const b=BOX[id],bw=b[2]-b[0],bh=b[3]-b[1];const W=(id==='yong'?1.25:.85)/bw;const body=bh*W;
+ const wrapH=.52,top=.05;
+ return `<div class="peek" style="--gw:min(${17*s}vw,${30*s}vh);left:${x}%;top:${y}%;width:calc(var(--gw)*1.6);height:calc(var(--gw)*${wrapH});transform:translate(-50%,calc(var(--gw)*-.77));z-index:${Math.round(y)-1}"><img src="${img(id)}" alt="" style="width:calc(var(--gw)*${W.toFixed(3)});height:calc(var(--gw)*${W.toFixed(3)});left:calc(50% - var(--gw)*${(((b[0]+b[2])/2)*W).toFixed(3)});top:calc(var(--gw)*${(top-b[1]*W).toFixed(3)});animation-delay:-${(Math.random()*2.4).toFixed(2)}s"></div>`;
+}
+function startExplore(mi){window.__EX=EX;
+ if(mi!=null){S.map=mi;save()}
+ const MP=MAPS[S.map]||MAPS[0];if(MP.boss&&!S.badge)S.map=0;
+ overlay('');if(EX.raf)cancelAnimationFrame(EX.raf);
  show('explore');playSong('explore');EX.busy=false;EX.cool=1.2;
+ $('s-explore').style.backgroundImage=`url(bg/${MP.ex}.jpg)`;$('mapName').textContent=MP.n;
  const f=$('field');EX.grass=[];
  const spots=[[20,66],[62,62],[80,76],[50,90],[14,90]];
- f.innerHTML=spots.map(([x,y],i)=>{const s=.5+(y-52)/43*.8;EX.grass.push({x,y,r:10*s});return `<img src="characters/grass.png" alt="" style="left:${x}%;top:${y}%;width:${17*s}vw;max-width:${30*s}vh;transform:translate(-50%,-70%);z-index:${Math.round(y)}">`}).join('')+`<img id="hero" src="characters/hero-idle.png" alt="주인공" style="transform:translate(-50%,-88%);object-fit:contain">`;
+ // 2~3 patches hide a monster whose head peeks out
+ const idx=[0,1,2,3,4].sort(()=>Math.random()-.5).slice(0,MP.boss?1:2+(Math.random()<.5?1:0));
+ f.innerHTML=spots.map(([x,y],i)=>{const s=.5+(y-52)/43*.8;const mon=idx.includes(i)?pickWild():null;EX.grass.push({x,y,r:10*s,mon});return (mon?peekHtml(mon,x,y,s):'')+`<img src="characters/grass.png" alt="" style="left:${x}%;top:${y}%;width:${17*s}vw;max-width:${30*s}vh;transform:translate(-50%,-70%);z-index:${Math.round(y)};filter:${MP.tint||'none'}">`}).join('')+`<img id="hero" src="characters/hero-idle.png" alt="주인공" style="transform:translate(-50%,-88%);object-fit:contain">`;
+ if(MP.boss&&!S.tips.boss){S.tips.boss=1;tip('풀숲 뒤에 보스 용암이가 숨어 있어요! 불 타입은 강철·물 타입에게 약해요.')}
  if(!S.tips.walk)tip('왼쪽 동그라미를 밀거나, 가고 싶은 곳을 누르면 걸어가요. 풀숲에 들어가 봐요!');
  EX.last=performance.now();loop();
 }
@@ -386,14 +446,14 @@ function loop(t=performance.now()){
  const h=$('hero');if(h){const s=.55+(EX.y-52)/43*.85;h.style.left=EX.x+'%';h.style.top=EX.y+'%';h.style.width=26*s+'vw';h.style.height=44*s+'vh';h.style.maxWidth=44*s+'vh';h.style.zIndex=Math.round(EX.y)+1;
   const bob=moving?Math.abs(Math.sin(t/90))*-6:0;h.style.transform=`translate(-50%,-88%) translateY(${bob}px) scaleX(${EX.face||1})`}
  EX.cool-=dt;
- if(moving&&EX.cool<=0&&!EX.busy){const inG=EX.grass.some(g=>Math.hypot(g.x-EX.x,(g.y-EX.y)*1.6)<g.r);if(inG&&Math.random()<dt*0.9){encounter()}}
+ if(moving&&EX.cool<=0&&!EX.busy){const g=EX.grass.find(g=>Math.hypot(g.x-EX.x,(g.y-EX.y)*1.6)<g.r);if(g&&g.mon&&Math.random()<dt*4){encounter(g.mon)}else if(g&&!MAPS[S.map].boss&&Math.random()<dt*0.9){encounter()}}
  EX.raf=requestAnimationFrame(loop);
 }
-function pickWild(){const pool=ORDER.filter(id=>M[id].st===1);if(Math.random()<.18)return ORDER.filter(id=>M[id].st===2)[Math.floor(Math.random()*5)];return pool[Math.floor(Math.random()*pool.length)]}
-async function encounter(){
+function pickWild(){const pool=(MAPS[S.map]||MAPS[0]).pool;const w=pool.map(id=>M[id].boss?1:M[id].st===2?.3:1);let r=Math.random()*w.reduce((a,b)=>a+b);for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i]}return pool[0]}
+async function encounter(who){
  EX.busy=true;EX.vx=EX.vy=0;EX.target=null;stopSong();sfx('weird');
  const b=document.createElement('div');b.className='bang';b.textContent='!';b.style.left=EX.x+'%';b.style.top=(EX.y-30)+'%';b.style.transform='translateX(-50%)';$('field').appendChild(b);
- await sleep(1300);flash();await sleep(250);b.remove();startBattle(pickWild());
+ await sleep(1300);flash();await sleep(250);b.remove();startBattle(who||pickWild());
 }
 
 // ---------- battle ----------
@@ -401,7 +461,7 @@ let B=null;
 function hpColor(f){return f>.5?'#5fe08a':f>.2?'#ffb02a':'#ff5a5a'}
 function drawBoxes(){
  const f=B.foe,m=B.my,fm=M[f.id],mm=M[m.id];
- $('foeBox').innerHTML=`${fm.n} <small>${fm.st===2?'진화':'1단계'} · ${fm.t}</small><div class="hp"><b style="width:${f.hp/fm.hp*100}%;background:${hpColor(f.hp/fm.hp)}"></b></div><small>체력 ${f.hp} / ${fm.hp}</small>`;
+ $('foeBox').innerHTML=`${fm.n} <small>${fm.boss?'보스':fm.st===2?'진화':'1단계'} · ${fm.t}</small><div class="hp"><b style="width:${f.hp/fm.hp*100}%;background:${hpColor(f.hp/fm.hp)}"></b></div><small>체력 ${f.hp} / ${fm.hp}</small>`;
  $('myBox').innerHTML=`내 ${mm.n} <small>${mm.t}</small><div class="hp"><b style="width:${m.hp/mm.hp*100}%;background:${hpColor(m.hp/mm.hp)}"></b></div><small>체력 ${m.hp} / ${mm.hp}</small>`;
 }
 function say(t){$('msg').textContent=t}
@@ -413,13 +473,13 @@ function setCmd(on){
  $('bBall').disabled=true;$('bBall').innerHTML='볼 던지기<small>지치면 던질 수 있어요</small>';
 }
 function startBattle(foeId){
- stopExplore();show('battle');playSong('battle');
+ stopExplore();show('battle');playSong('battle');$('s-battle').style.backgroundImage=`url(bg/${(MAPS[S.map]||MAPS[0]).bt}.jpg)`;
  const order=[S.lead,...S.party.map((_,i)=>i).filter(i=>i!==S.lead)];
  B={team:order.map(i=>({id:S.party[i],hp:M[S.party[i]].hp,cd:0,guard:false})),idx:0,foe:{id:foeId,hp:M[foeId].hp,cd:1,guard:false},busy:false,fails:0};
  B.my=B.team[0];
  $('foeImg').src=img(foeId);$('foeImg').style.scale='-1 1';$('foeImg').style.opacity=1;
  $('myImg').src=img(B.my.id);$('myImg').style.transform='';$('myImg').style.opacity=1;
- drawBoxes();say(`앗! 야생의 ${M[foeId].n}(이)가 나타났다! ${M[B.my.id].n}, 가자!`);setCmd(true);
+ drawBoxes();say(M[foeId].boss?`보스 ${M[foeId].n}(이)가 나타났다! 강철·물 친구로 싸워 봐요!`:`앗! 야생의 ${M[foeId].n}(이)가 나타났다! ${M[B.my.id].n}, 가자!`);setCmd(true);
  S.dex[foeId]=S.dex[foeId]||0;
 }
 function mult(atkT,defT){return STRONG[atkT].includes(defT)?2:1}
@@ -464,21 +524,21 @@ async function myTired(){
 async function foeTired(){
  const f=M[B.foe.id];sfx('faint');$('foeImg').style.opacity=.75;$('foeImg').src=img(B.foe.id,'hit');
  say(`${f.n}(이)가 지쳤다~ 이겼어요!`);await sleep(1200);
- const evolved=M[B.my.id].st===2,drinks=evolved?2:1;
- S.coins+=600;S.star+=drinks;save();money();
+ const evolved=M[B.my.id].st===2,drinks=evolved?2:1,gain=f.boss?3000:600;
+ S.coins+=gain;S.star+=drinks;save();money();
  stopSong();playSong('win');
  overlay(`<div style="position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,160,60,.55);z-index:10;overflow:hidden"><div class="burst"></div>
  <div style="position:relative;display:grid;justify-items:center;gap:2vh"><div class="title">이겼다!</div>
- <div class="panel" style="font-size:calc(var(--u)*3.6);line-height:1.7"><div><i class="ic coin"></i> 코인 +600</div><div><i class="ic red"></i> 스타드링크 +${drinks}</div></div>
+ <div class="panel" style="font-size:calc(var(--u)*3.6);line-height:1.7"><div><i class="ic coin"></i> 코인 +${gain}</div><div><i class="ic red"></i> 스타드링크 +${drinks}</div></div>
  <div class="row">${S.party.includes(B.foe.id)?'<div class="panel" style="font-size:calc(var(--u)*2.6)">'+esc(f.n)+'(은)는 이미 친구예요</div>':'<button class="b" id="toBall">볼 던져서 친구 만들기</button>'}<button class="o" id="goOn">계속 탐험하기</button><button class="gr" id="goHome2">집으로</button></div></div></div>`);
  sparks(50,40,30);
  $('goOn').onclick=()=>{overlay('');B=null;startExplore()};$('goHome2').onclick=()=>{overlay('');B=null;goHome()};
  const tb=$('toBall');if(tb)tb.onclick=()=>{overlay('');B.busy=false;stopSong();playSong('battle');ballChoice()};
 }
-function catchCost(id){return M[id].st===2?{coins:2000,gems:1}:{coins:500,gems:0}}
+function catchCost(id){return M[id].boss?{coins:0,gems:0}:M[id].st===2?{coins:2000,gems:1}:{coins:500,gems:0}}
 function ballChoice(){
  const id=B.foe.id,c=catchCost(id),ok=S.coins>=c.coins&&S.gems>=c.gems;
- say(ok?`어떤 볼을 던질까? 친구가 되면 코인 ${c.coins}개${c.gems?' + 보석 '+c.gems+'개':''}가 들어요.`:`친구로 데려오려면 코인 ${c.coins}개${c.gems?' + 보석 '+c.gems+'개':''}가 필요해요.`);
+ say(M[id].boss?'어떤 볼을 던질까? 보스는 볼이 있는 만큼 계속 던질 수 있어요!':ok?`어떤 볼을 던질까? 친구가 되면 코인 ${c.coins}개${c.gems?' + 보석 '+c.gems+'개':''}가 들어요.`:`친구로 데려오려면 코인 ${c.coins}개${c.gems?' + 보석 '+c.gems+'개':''}가 필요해요.`);
  $('cmd').innerHTML=Object.entries(BALLS).map(([k,b])=>`<button class="b" data-ball="${k}" ${S.balls[k]>0&&ok?'':'disabled'}><span class="ball ${b.c}"></span> ${b.n}<small>${S.balls[k]}개 · ${b.p*100}%</small></button>`).join('')+`<button class="gr" id="bLeave">그냥 가기</button>`;
  $('bLeave').onclick=()=>{resetCmd();B=null;startExplore()};
 }
@@ -494,11 +554,13 @@ async function throwBall(k){
   const c=catchCost(B.foe.id);S.coins-=c.coins;S.gems-=c.gems;S.party.push(B.foe.id);S.dex[B.foe.id]=1;save();money();
   stopSong();sfx('caught');sparks(74,42,30);say(`야호! ${M[B.foe.id].n}(이)가 친구가 되었어요!`);
   await sleep(2400);ball.remove();
+  if(M[B.foe.id].boss){resetCmd();B=null;goHome();if(!S.boss){S.boss=1;S.rain+=10000;save();money();sfx('evolve');overlay(`<div class="overlay" style="background:radial-gradient(circle,rgba(255,200,80,.7),rgba(120,30,10,.8))"><div class="burst"></div><div class="sheet" style="text-align:center;position:relative"><img src="${img('yong')}" alt="용암이" style="position:relative;width:min(40vw,34vh);height:min(40vw,34vh);object-fit:contain"><h2>보스 용암이를 잡았어요!</h2><div style="font-size:calc(var(--u)*4)"><i class="ic rain"></i> 레인보우 스타드링크 +10000</div><div class="row" style="margin-top:2vh"><button class="o" data-close>야호!</button></div></div></div>`);sparks(50,40,40)}return}
   const got=ORDER.filter(id=>S.dex[id]).length;
-  if(got===10&&!S.badge){S.badge=1;save();sfx('badge');overlay(`<div class="overlay"><div class="sheet" style="text-align:center"><div class="title" style="font-size:calc(var(--u)*8)">★</div><h2>도감 완성! 황금 별 배지를 받았어요!</h2><button class="o" data-close>좋아요</button></div></div>`);}
   resetCmd();B=null;goHome();
+  if(got===ORDER.length&&!S.badge){S.badge=1;save();sfx('badge');overlay(`<div class="sheet" style="text-align:center"><div class="title" style="font-size:calc(var(--u)*8)">★</div><h2>도감 완성! 황금 별 배지를 받았어요!</h2><p style="font-size:calc(var(--u)*3)">새 맵 <b>용암 꼭대기</b>가 열렸어요. 보스 용암이를 잡으면 레인보우 스타드링크 10000개!</p><button class="o" data-close>좋아요</button></div>`);}
  }else{
   sfx('fail');ball.remove();$('foeImg').style.opacity=1;B.fails++;
+  if(M[B.foe.id].boss){const left=S.balls.m+S.balls.s+S.balls.x;say(left?'앗, 볼에서 나왔어요! 한 번 더!':'볼이 다 떨어졌어요. 상점에서 사 와서 다시 도전해요!');B.busy=false;ballChoice();return}
   if(B.fails>=3){say(`${M[B.foe.id].n}(이)가 도망갔어요!`);await sleep(1600);resetCmd();B=null;startExplore();return}
   say(`앗, 볼에서 나왔어요! (${3-B.fails}번 더 던질 수 있어요)`);B.busy=false;ballChoice();
  }
@@ -519,12 +581,14 @@ bindCmd();
 
 // ---------- input ----------
 document.addEventListener('click',e=>{
- const g=e.target.closest('[data-go]');if(g){sfx('tap');const w=g.dataset.go;if(w==='explore')startExplore();if(w==='shop')openShop();if(w==='dex')openDex();if(w==='team')openTeam();return}
+ const g=e.target.closest('[data-go]');if(g){sfx('tap');const w=g.dataset.go;if(w==='explore')openMaps();if(w==='shop')openShop();if(w==='dex')openDex();if(w==='team')openTeam();return}
  if(e.target.closest('[data-close]')){sfx('tap');overlay('');if(cur==='home')playSong('home');return}
  const by=e.target.closest('[data-buy]');if(by){buy(+by.dataset.buy);return}
  const ld=e.target.closest('[data-lead]');if(ld){sfx('tap');S.lead=+ld.dataset.lead;save();openTeam();goHomeMon();return}
  const ev=e.target.closest('[data-evo]');if(ev){evolve(+ev.dataset.evo);return}
  const bl=e.target.closest('[data-ball]');if(bl){throwBall(bl.dataset.ball);return}
+ const mp=e.target.closest('[data-map]');if(mp){sfx('tap');startExplore(+mp.dataset.map);return}
+ if(e.target.closest('[data-hub]')){sfx('tap');if(/github\.io$/.test(location.hostname))location.href='../../';else window.open(HUB,'_blank','noopener');return}
 });
 function goHomeMon(){const id=strongest();$('homeMon').src=img(id)}
 $('startBtn').onclick=()=>{audioInit();if(A.ctx&&A.ctx.state==='suspended')A.ctx.resume();setMute(A.muted);sfx('tap');goHome()};
@@ -543,7 +607,7 @@ const keys={};addEventListener('keydown',e=>{keys[e.key]=1;kd()});addEventListen
 function kd(){if(cur!=='explore'||padId!=null)return;EX.vx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);EX.vy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);if(EX.vx||EX.vy)EX.target=null}
 document.addEventListener('visibilitychange',()=>{if(!A.ctx)return;document.hidden?A.ctx.suspend():A.ctx.resume()});
 // preload
-['hero-idle','grass'].concat(ORDER.flatMap(id=>['idle','basic','special','hit'].map(p=>id+'-'+p))).forEach(n=>{const i=new Image();i.src=`characters/${n}.png`});
+['hero-idle','grass'].concat(ORDER.concat('yong').flatMap(id=>['idle','basic','special','hit'].map(p=>id+'-'+p))).forEach(n=>{const i=new Image();i.src=`characters/${n}.png`});
 setMute(A.muted);show('title');
 }
 </script>
