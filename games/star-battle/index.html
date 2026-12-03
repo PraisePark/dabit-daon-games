@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>스타 배틀</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<link rel="icon" href="thumb.png">
+<style>
+/* VOICE occasion: a kid's tablet game, bright and bouncy
+   IDEA the real game 다온이 designed, full screen, played by touch
+   PICTURE the 3D monsters on rendered 3D scenes (home hill, forest path, battle meadow)
+   COLOUR night violet ui panels, star yellow, orange/pink/blue buttons, pink gems, gold star coins
+   TYPE Jua everywhere
+   LAYOUT one full-screen stage; every screen is a layer; works in landscape and portrait */
+:root{color-scheme:light;--ink:#2a1f5c;--panel:rgba(26,18,64,.82);--star:#ffc928;--u:min(1vw,1.6vh)}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#1d1640}
+body{font-family:Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+#game{position:fixed;inset:0;overflow:hidden}
+.scr{position:absolute;inset:0;background-size:cover;background-position:center}
+img{position:absolute;pointer-events:none;-webkit-user-drag:none}
+button{font-family:inherit;color:#fff;border:calc(var(--u)*.35) solid rgba(255,255,255,.8);border-radius:calc(var(--u)*2.2);box-shadow:0 calc(var(--u)*.7) 0 rgba(0,0,0,.35);cursor:pointer;font-size:calc(var(--u)*3);padding:calc(var(--u)*1) calc(var(--u)*2);min-height:44px;line-height:1.1;touch-action:manipulation}
+button:active{transform:translateY(calc(var(--u)*.5));box-shadow:0 calc(var(--u)*.2) 0 rgba(0,0,0,.35)}
+button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
+.o{background:#ff8a3a}.p{background:#ff5a8a}.b{background:#3a9aff}.g{background:#3fbf6f}.v{background:#a05aff}.gr{background:#7a849a}.y{background:#ffb820;color:#3a2200}
+.panel{background:var(--panel);border:calc(var(--u)*.3) solid rgba(255,255,255,.35);border-radius:calc(var(--u)*2);padding:calc(var(--u)*1.2) calc(var(--u)*2)}
+.money{position:absolute;top:calc(env(safe-area-inset-top,0px) + var(--u)*1.6);left:calc(env(safe-area-inset-left,0px) + var(--u)*1.6);display:flex;gap:calc(var(--u)*1);flex-wrap:wrap;font-size:calc(var(--u)*2.6);z-index:5;max-width:80%}
+.money span{background:var(--panel);border-radius:99px;padding:calc(var(--u)*.5) calc(var(--u)*1.5);display:flex;align-items:center;gap:calc(var(--u)*.8);white-space:nowrap}
+.ic{display:inline-block;width:1.1em;height:1.1em;border-radius:50%;flex:none;position:relative}
+.ic.gem{border-radius:.15em;transform:rotate(45deg) scale(.8);background:linear-gradient(135deg,#ffd6ec,#ff4fa3)}
+.ic.coin{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7.1L12 17.3 5.8 21l1.6-7.1L2 9.2l7.1-.6z' fill='%23fff8d0' stroke='%23c88a00' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E") center/62% no-repeat,radial-gradient(circle at 35% 35%,#fff3a0,#ffc928 55%,#d89a00)}
+.ic.red,.ic.rain{border-radius:.2em .2em .35em .35em;width:.85em}
+.ic.red{background:linear-gradient(#ff9a9a,#ff3a4a)}
+.ic.rain{background:linear-gradient(#ff6b6b,#ffd84a,#6be37a,#5ab8ff,#a07aff)}
+.ic.red::after,.ic.rain::after{content:"";position:absolute;left:55%;bottom:72%;width:18%;height:60%;background:repeating-linear-gradient(#fff 0 18%,#ff5a8a 18% 36%);border-radius:9px;transform:rotate(18deg);transform-origin:bottom}
+.ball{display:inline-grid;place-items:center;border-radius:50%;width:1.3em;height:1.3em;box-shadow:inset -.12em -.12em 0 rgba(0,0,0,.2),inset .08em .08em 0 rgba(255,255,255,.5);flex:none;position:relative}
+.ball::after{content:"★";color:#fff;font-size:.7em;line-height:1}
+.b1{background:radial-gradient(circle at 35% 30%,#8fd0ff,#2a6ff0)}
+.b2{background:radial-gradient(circle at 35% 30%,#d6a8ff,#7a3ae0)}
+.b2::after{background:linear-gradient(135deg,#ff5a5a,#ffb340,#ffe14d,#6be37a,#5ab8ff,#c07aff);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:.9em;filter:drop-shadow(0 0 .04em #fff) drop-shadow(0 0 .04em #fff)}
+.b3{background:conic-gradient(#ff6b6b,#ffd84a,#6be37a,#5ab8ff,#a07aff,#ff6b6b)}
+.b3::after{color:#ffd84a;text-shadow:0 0 .1em #000}
+.top-r{position:absolute;top:calc(env(safe-area-inset-top,0px) + var(--u)*1.6);right:calc(env(safe-area-inset-right,0px) + var(--u)*1.6);display:flex;gap:calc(var(--u)*1);z-index:6}
+.round{width:calc(var(--u)*7);height:calc(var(--u)*7);min-width:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:calc(var(--u)*3)}
+.shadow{position:absolute;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.28),transparent)}
+.title{font-size:calc(var(--u)*11);color:var(--star);-webkit-text-stroke:calc(var(--u)*.5) #3a1a6a;paint-order:stroke;text-align:center;line-height:1}
+.msg{position:absolute;left:3%;bottom:calc(env(safe-area-inset-bottom,0px) + 3%);width:46%;background:rgba(255,255,255,.93);color:var(--ink);border-radius:calc(var(--u)*2);padding:calc(var(--u)*1.6) calc(var(--u)*2.2);font-size:calc(var(--u)*2.9);min-height:calc(var(--u)*9);box-shadow:0 calc(var(--u)*.6) 0 rgba(0,0,0,.25);z-index:4}
+.hpbox{position:absolute;width:32%;font-size:calc(var(--u)*2.8);z-index:4}
+.hpbox small{font-size:.7em;opacity:.85}
+.hp{height:calc(var(--u)*1.5);border-radius:99px;background:rgba(255,255,255,.2);margin-top:calc(var(--u)*.5);overflow:hidden}
+.hp b{display:block;height:100%;background:#5fe08a;border-radius:99px;transition:width .5s,background .5s}
+.cmd{position:absolute;right:3%;bottom:calc(env(safe-area-inset-bottom,0px) + 3%);width:44%;display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*1.4);z-index:4}
+.cmd button{min-height:calc(var(--u)*8.5);font-size:calc(var(--u)*2.9)}
+.cmd button small{display:block;font-size:.7em;opacity:.9}
+.mon{transition:transform .25s,filter .25s,opacity .3s}
+.pop{position:absolute;font-size:calc(var(--u)*6);-webkit-text-stroke:calc(var(--u)*.35) #3a1060;paint-order:stroke;pointer-events:none;z-index:7;animation:pop 1s ease-out forwards;white-space:nowrap}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-30px)}}
+.shake{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-5%) rotate(-4deg)}40%{transform:translateX(4%) rotate(3deg)}60%{transform:translateX(-3%)}80%{transform:translateX(2%)}}
+.lungeR{animation:lungeR .45s}.lungeL{animation:lungeL .45s}
+@keyframes lungeR{40%{transform:translateX(8%)}}
+@keyframes lungeL{40%{transform:scaleX(-1) translateX(8%)}}
+.flash{position:absolute;inset:0;background:#fff;z-index:20;pointer-events:none;animation:flash .6s forwards}
+@keyframes flash{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+.bang{position:absolute;font-size:calc(var(--u)*9);color:var(--star);-webkit-text-stroke:calc(var(--u)*.5) #6a3a00;paint-order:stroke;z-index:6;animation:bang .5s ease-out}
+@keyframes bang{0%{transform:scale(0)}60%{transform:scale(1.4)}100%{transform:scale(1)}}
+.overlay{position:absolute;inset:0;background:rgba(20,12,50,.6);display:grid;place-items:center;z-index:10;padding:calc(env(safe-area-inset-top,0px) + 4%) 4% calc(env(safe-area-inset-bottom,0px) + 4%)}
+.sheet{background:#fff8ec;color:var(--ink);border-radius:calc(var(--u)*3);padding:calc(var(--u)*3);width:min(92vw,980px);max-height:100%;overflow:auto;box-shadow:0 calc(var(--u)*1) 0 rgba(0,0,0,.3);touch-action:pan-y}
+.sheet h2{margin:0 0 calc(var(--u)*1.5);font-weight:400;font-size:calc(var(--u)*5)}
+.row{display:flex;gap:calc(var(--u)*1.4);flex-wrap:wrap;justify-content:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(190px,calc(var(--u)*24)),1fr));gap:calc(var(--u)*1.6)}
+.card{background:#fff;border-radius:calc(var(--u)*2);padding:calc(var(--u)*1.4);text-align:center;font-size:calc(var(--u)*2.5);border:calc(var(--u)*.3) solid #f0dfb8;position:relative;display:flex;flex-direction:column;gap:calc(var(--u)*.8);align-items:center}
+.card .pic{position:relative;width:100%;aspect-ratio:1.2}
+.card .pic{overflow:hidden}
+.card .pic img{inset:0;width:100%;height:100%;object-fit:contain;transform:scale(1.7) translateY(4%)}
+.card button{width:100%;font-size:calc(var(--u)*2.5)}
+.card.no .pic img{filter:brightness(0) opacity(.45)}
+.card .tag{position:absolute;top:6px;left:6px;font-size:.8em;background:var(--ink);color:#fff;border-radius:99px;padding:2px 10px;z-index:2}
+.price{display:inline-flex;align-items:center;gap:.4em}
+.stat{font-size:.85em;color:#5a4f8a}
+.pad{position:absolute;left:calc(env(safe-area-inset-left,0px) + 3%);bottom:calc(env(safe-area-inset-bottom,0px) + 4%);width:calc(var(--u)*20);height:calc(var(--u)*20);min-width:120px;min-height:120px;border-radius:50%;background:rgba(255,255,255,.22);border:calc(var(--u)*.4) solid rgba(255,255,255,.7);z-index:5;touch-action:none}
+.knob{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.tip{position:absolute;left:4%;top:calc(env(safe-area-inset-top,0px) + var(--u)*10);background:#fff;color:var(--ink);border-radius:calc(var(--u)*2);padding:calc(var(--u)*1.2) calc(var(--u)*2.4);font-size:calc(var(--u)*2.7);z-index:6;box-shadow:0 calc(var(--u)*.6) 0 rgba(0,0,0,.25);max-width:88%;text-align:center}
+.spark{position:absolute;width:calc(var(--u)*2);height:calc(var(--u)*2);background:radial-gradient(#fff,rgba(255,230,120,0) 70%);border-radius:50%;pointer-events:none;z-index:8;animation:spark 1s ease-out forwards}
+@keyframes spark{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.burst{position:absolute;inset:-30%;background:repeating-conic-gradient(rgba(255,255,255,.22) 0 8deg,transparent 8deg 20deg);animation:spin 12s linear infinite;pointer-events:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.home-btns{position:absolute;right:calc(env(safe-area-inset-right,0px) + 4%);top:22%;display:flex;flex-direction:column;gap:calc(var(--u)*2);width:26%;z-index:4}
+.home-btns button{font-size:calc(var(--u)*3.8);min-height:calc(var(--u)*10)}
+@media (orientation:portrait){
+ #homeTitle{right:0!important;top:12%!important}
+ .tip{left:4%;right:4%}
+ .home-btns{left:6%;right:6%;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 3%);width:auto;display:grid;grid-template-columns:1fr 1fr}
+ .msg{left:4%;right:4%;width:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 23%)}
+ .cmd{left:4%;right:4%;width:auto}
+ .hpbox{width:44%}
+}
+@media(prefers-reduced-motion:reduce){.burst,.shake,.lungeR,.lungeL{animation:none}}
+</style>
+
+<div id="game">
+ <!-- title -->
+ <section class="scr" id="s-title" style="background-image:url(bg/home.jpg)">
+  <div style="position:absolute;inset:0;background:linear-gradient(rgba(30,20,80,.35),rgba(30,20,80,.1))"></div>
+  <img src="characters/bi-idle.png" alt="" style="left:2%;bottom:0;width:38%;height:62%;object-fit:contain">
+  <img src="characters/hwa-idle.png" alt="" class="mon" style="right:2%;bottom:0;width:38%;height:62%;object-fit:contain;transform:scaleX(-1)">
+  <div style="position:absolute;left:0;right:0;top:16%;display:grid;justify-items:center;gap:calc(var(--u)*3)">
+   <div class="title">스타 배틀</div>
+   <div style="font-size:calc(var(--u)*3);text-shadow:0 2px 0 #3a1a6a">다온이가 만든 몬스터 게임</div>
+   <button class="o" id="startBtn" style="font-size:calc(var(--u)*4.5);padding:calc(var(--u)*1.5) calc(var(--u)*6)">시작하기</button>
+   <button class="gr" id="resetBtn" style="font-size:calc(var(--u)*2.2)">처음부터 다시 하기</button>
+  </div>
+ </section>
+
+ <!-- home -->
+ <section class="scr" id="s-home" hidden style="background-image:url(bg/home.jpg)">
+  <div class="title" id="homeTitle" style="position:absolute;left:0;right:32%;top:14%;font-size:calc(var(--u)*8)">스타 배틀</div>
+  <div class="shadow" style="left:8%;bottom:5%;width:30%;height:6%"></div>
+  <img src="characters/hero-idle.png" alt="주인공" style="left:2%;bottom:0;width:36%;height:66%;object-fit:contain">
+  <img id="homeMon" src="" alt="" class="mon" style="left:24%;bottom:2%;width:40%;height:66%;object-fit:contain">
+  <div class="home-btns">
+   <button class="o" data-go="explore">탐험하기</button>
+   <button class="p" data-go="shop">상점가기</button>
+   <button class="b" data-go="dex">도감</button>
+   <button class="v" data-go="team">내 몬스터</button>
+  </div>
+ </section>
+
+ <!-- explore -->
+ <section class="scr" id="s-explore" hidden style="background-image:url(bg/forest.jpg)">
+  <div id="field" style="position:absolute;inset:0"></div>
+  <div class="pad" id="pad"><div class="knob" id="knob"></div></div>
+ </section>
+
+ <!-- battle -->
+ <section class="scr" id="s-battle" hidden style="background-image:url(bg/battle.jpg)">
+  <div class="shadow" style="right:10%;top:54%;width:28%;height:7%"></div>
+  <img id="foeImg" class="mon" src="" alt="상대 몬스터" style="right:4%;top:12%;width:40%;height:50%;object-fit:contain">
+  <div class="shadow" style="left:6%;bottom:14%;width:34%;height:8%"></div>
+  <img id="myImg" class="mon" src="" alt="내 몬스터" style="left:-2%;bottom:6%;width:50%;height:64%;object-fit:contain">
+  <div class="hpbox panel" id="foeBox" style="left:3%;top:calc(env(safe-area-inset-top,0px) + var(--u)*8 + 12px)"></div>
+  <div class="hpbox panel" id="myBox" style="right:3%;top:calc(env(safe-area-inset-top,0px) + var(--u)*8 + 12px)"></div>
+  <div class="msg" id="msg"></div>
+  <div class="cmd" id="cmd">
+   <button class="o" id="bBasic">기본공격</button>
+   <button class="v" id="bSpecial">필살기</button>
+   <button class="b" id="bBall">볼 던지기</button>
+   <button class="gr" id="bRun">도망가기</button>
+  </div>
+ </section>
+
+ <div class="money" id="money" hidden></div>
+ <div class="top-r"><button class="round gr" id="homeBtn" hidden aria-label="집으로">집</button><button class="round gr" id="muteBtn" aria-label="소리 켜고 끄기">♪</button></div>
+ <div id="ov"></div>
+</div>
+
+<script>
+{
+// ---------- data ----------
+const TYPES={불:'#ff6a2a',물:'#2f9bff',풀:'#3fbf4f',강철:'#8f9db3',비행:'#5cc8f0'};
+const STRONG={불:['풀'],풀:['물'],물:['불'],비행:['풀'],강철:[]};
+const M={
+ hwa:{n:'화염이',t:'불',st:1,hp:30,atk:90,b:['불꽃 할퀴기',30],s:['용암대포','dmg'],evo:'bul',need:10},
+ bul:{n:'불꽃이',t:'불',st:2,hp:50,atk:160,b:['화염 할퀴기',50],s:['모으기','dmg']},
+ mal:{n:'말랑이',t:'물',st:1,hp:50,atk:40,b:['말랑 밀치기',20],s:['스몰대포','dmg'],evo:'ddak',need:20},
+ ddak:{n:'딱딱이',t:'물',st:2,hp:70,atk:80,b:['단단 박치기',35],s:['빅대포','dmg']},
+ ja:{n:'자연이',t:'풀',st:1,hp:100,atk:60,b:['덩굴 때리기',20],s:['덩굴회복','heal',30],evo:'pul',need:50},
+ pul:{n:'풀숲이',t:'풀',st:2,hp:130,atk:140,b:['덩굴 채찍',35],s:['다이맥스 회복','heal',60]},
+ cheol:{n:'철이',t:'강철',st:1,hp:200,atk:100,b:['몸통 밀기',15],s:['누르기','dmg'],evo:'gang',need:300},
+ gang:{n:'강철이',t:'강철',st:2,hp:300,atk:150,b:['강철 꼬리치기',25],s:['찍어버리기','dmg']},
+ bi:{n:'비행이',t:'비행',st:1,hp:10,atk:30,b:['콕콕 쪼기',25],s:['바람','dmg'],evo:'gu',need:1},
+ gu:{n:'구름이',t:'비행',st:2,hp:30,atk:50,b:['날개 치기',40],s:['둥실','guard']}
+};
+const ORDER=['bi','gu','hwa','bul','mal','ddak','ja','pul','cheol','gang'];
+const BALLS={m:{n:'몬스터볼',c:'b1',p:.1},s:{n:'슈퍼볼',c:'b2',p:.5},x:{n:'마스터볼',c:'b3',p:.8}};
+const img=(id,p='idle')=>`characters/${id}-${p}.png`;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rand=(a,b)=>a+Math.random()*(b-a);
+
+// ---------- save ----------
+const fresh=()=>({gems:10,coins:10000,star:10,rain:5,balls:{m:0,s:0,x:0},party:['bi'],lead:0,dex:{bi:1},badge:0,tips:{}});
+let S=fresh();
+const KEY='starbattle-save-v1';
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.party)S=Object.assign(fresh(),d)}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+window.claude?.hot?.snapshot?.(()=>S);
+const hd=window.claude?.hot?.data;if(hd&&hd.party)S=Object.assign(fresh(),hd);else load();
+
+// ---------- audio ----------
+const A={ctx:null,master:null,music:null,sfx:null,muted:false,timer:null,track:null};
+try{A.muted=localStorage.getItem('starbattle-mute')==='1'}catch(e){}
+function audioInit(){
+ if(A.ctx)return;try{
+ const C=window.AudioContext||window.webkitAudioContext;A.ctx=new C();
+ A.master=A.ctx.createGain();A.master.gain.value=A.muted?0:.6;A.master.connect(A.ctx.destination);
+ A.music=A.ctx.createGain();A.music.gain.value=.32;A.music.connect(A.master);
+ A.sfx=A.ctx.createGain();A.sfx.gain.value=.8;A.sfx.connect(A.master);
+ const len=A.ctx.sampleRate*1,buf=A.ctx.createBuffer(1,len,A.ctx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;A.noise=buf;
+ }catch(e){A.ctx=null}
+}
+const hz=m=>440*Math.pow(2,(m-69)/12);
+function tone(f,t,dur,type='triangle',vol=.3,dest,opt={}){
+ if(!A.ctx)return;const c=A.ctx,o=c.createOscillator(),g=c.createGain();
+ o.type=type;o.frequency.setValueAtTime(f,t);if(opt.to)o.frequency.exponentialRampToValueAtTime(opt.to,t+dur);
+ if(opt.vib){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=opt.vib;lg.gain.value=opt.vd||f*.06;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+dur+.05)}
+ const a=opt.a??.01;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+a);g.gain.exponentialRampToValueAtTime(.0008,t+dur);
+ o.connect(g);g.connect(dest||A.sfx);o.start(t);o.stop(t+dur+.05);
+}
+function noise(t,dur,vol=.3,freq=1200,q=1,to){
+ if(!A.ctx)return;const c=A.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+ s.buffer=A.noise;f.type='bandpass';f.frequency.setValueAtTime(freq,t);if(to)f.frequency.exponentialRampToValueAtTime(to,t+dur);f.Q.value=q;
+ g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(f);f.connect(g);g.connect(A.sfx);s.start(t);s.stop(t+dur+.05);
+}
+const SFX={
+ tap(){const t=A.ctx.currentTime;tone(880,t,.08,'sine',.15)},
+ step(){const t=A.ctx.currentTime;noise(t,.06,.06,500,2)},
+ weird(){const t=A.ctx.currentTime;// wobbly alien boing
+  tone(300,t,.5,'sine',.35,null,{to:900,vib:18,vd:80});tone(900,t+.45,.45,'square',.12,null,{to:200,vib:24,vd:60});
+  tone(520,t+.9,.25,'sine',.3,null,{to:1400});tone(1400,t+1.1,.3,'sine',.25,null,{to:350,vib:30,vd:120})},
+ hit(){const t=A.ctx.currentTime;noise(t,.18,.5,900,.8,200);tone(160,t,.18,'sine',.5,null,{to:50})},
+ big(){const t=A.ctx.currentTime;tone(200,t,.5,'sawtooth',.18,null,{to:1200});noise(t+.45,.4,.6,1500,.7,150);tone(120,t+.45,.4,'sine',.6,null,{to:40});[0,4,7,12].forEach((m,i)=>tone(hz(84+m),t+.5+i*.05,.3,'sine',.12))},
+ heal(){const t=A.ctx.currentTime;[0,4,7,12,16,19].forEach((m,i)=>tone(hz(72+m),t+i*.07,.35,'sine',.22))},
+ guard(){const t=A.ctx.currentTime;[0,7,12,19].forEach(m=>tone(hz(76+m),t,.9,'sine',.12,null,{vib:6,vd:4,a:.1}))},
+ block(){const t=A.ctx.currentTime;tone(1200,t,.25,'sine',.25,null,{to:1800});tone(1800,t+.1,.3,'sine',.2)},
+ throw(){const t=A.ctx.currentTime;noise(t,.4,.35,400,1.5,3000)},
+ wobble(){const t=A.ctx.currentTime;tone(500,t,.07,'square',.12);tone(380,t+.08,.07,'square',.1)},
+ caught(){const t=A.ctx.currentTime;[[72,0],[76,.12],[79,.24],[84,.36]].forEach(([m,d])=>tone(hz(m),t+d,.25,'square',.12));[84,88,91].forEach(m=>tone(hz(m),t+.5,.8,'triangle',.18))},
+ fail(){const t=A.ctx.currentTime;tone(900,t,.12,'sine',.3,null,{to:200});noise(t,.12,.3,2000,1)},
+ coin(){const t=A.ctx.currentTime;tone(hz(88),t,.08,'square',.12);tone(hz(95),t+.08,.3,'square',.12)},
+ no(){const t=A.ctx.currentTime;tone(220,t,.15,'square',.12);tone(180,t+.16,.2,'square',.12)},
+ evolve(){const t=A.ctx.currentTime;for(let i=0;i<16;i++)tone(hz(60+i*2),t+i*.09,.2,'triangle',.15);[72,76,79,84,88].forEach(m=>tone(hz(m),t+1.5,1.6,'sine',.14,null,{a:.05}))},
+ faint(){const t=A.ctx.currentTime;tone(600,t,.7,'triangle',.25,null,{to:120})},
+ badge(){SFX.caught()}
+};
+function sfx(n){if(!A.ctx)return;try{SFX[n]()}catch(e){}}
+// music: tracks are lists of [midi|null, beats] per voice
+const SONGS={
+ home:{bpm:92,loop:true,v:[
+  {w:'triangle',vol:.22,n:[[72,1],[76,1],[79,1],[76,1],[74,1],[77,1],[81,2],[79,1],[76,1],[72,1],[74,1],[76,3],[null,1],[72,1],[76,1],[79,1],[84,1],[83,1],[79,1],[77,2],[76,1],[74,1],[72,1],[71,1],[72,3],[null,1]]},
+  {w:'sine',vol:.25,n:[[48,4],[53,4],[48,4],[55,4],[48,4],[53,4],[55,4],[48,4]]}]},
+ explore:{bpm:118,loop:true,v:[
+  {w:'square',vol:.07,n:[[67,.5],[69,.5],[72,1],[69,.5],[72,.5],[74,1],[76,.5],[74,.5],[72,.5],[69,.5],[67,2],[64,.5],[67,.5],[69,1],[72,.5],[69,.5],[67,1],[64,.5],[62,.5],[64,.5],[67,.5],[60,2]]},
+  {w:'triangle',vol:.22,n:[[48,.5],[55,.5],[48,.5],[55,.5],[53,.5],[60,.5],[53,.5],[60,.5],[48,.5],[55,.5],[48,.5],[55,.5],[55,.5],[62,.5],[55,.5],[62,.5],[48,.5],[55,.5],[48,.5],[55,.5],[53,.5],[60,.5],[55,.5],[62,.5]]}]},
+ battle:{bpm:152,loop:true,v:[
+  {w:'square',vol:.07,n:[[69,.5],[72,.5],[76,.5],[72,.5],[74,.5],[77,.5],[81,1],[79,.5],[76,.5],[72,.5],[76,.5],[79,2],[69,.5],[72,.5],[76,.5],[79,.5],[81,.5],[79,.5],[77,.5],[76,.5],[74,.5],[72,.5],[71,.5],[72,.5],[69,2]]},
+  {w:'sawtooth',vol:.06,n:[[45,.5],[45,.5],[57,.5],[45,.5],[41,.5],[41,.5],[53,.5],[41,.5],[43,.5],[43,.5],[55,.5],[43,.5],[40,.5],[40,.5],[52,.5],[40,.5]]},
+  {w:'noise',vol:.05,n:[[1,.5],[0,.5],[1,.5],[0,.5]]}]},
+ shop:{bpm:132,loop:true,v:[
+  {w:'triangle',vol:.2,n:[[79,.5],[76,.5],[72,.5],[76,.5],[79,1],[84,1],[81,.5],[79,.5],[77,.5],[76,.5],[74,2],[77,.5],[74,.5],[71,.5],[74,.5],[77,1],[81,1],[79,.5],[77,.5],[76,.5],[74,.5],[72,2]]},
+  {w:'sine',vol:.22,n:[[48,1],[55,1],[52,1],[55,1],[50,1],[57,1],[55,1],[57,1],[55,1],[59,1],[50,1],[55,1],[48,1],[55,1],[48,2]]}]},
+ win:{bpm:108,loop:false,v:[
+  {w:'triangle',vol:.24,n:[[72,.5],[76,.5],[79,.5],[84,1.5],[83,.5],[84,.5],[86,.5],[88,2],[86,.5],[84,.5],[81,.5],[84,1],[79,1],[81,.5],[83,.5],[84,3]]},
+  {w:'sine',vol:.13,n:[[60,.25],[64,.25],[67,.25],[72,.25],[76,.25],[72,.25],[67,.25],[64,.25],[65,.25],[69,.25],[72,.25],[77,.25],[81,.25],[77,.25],[72,.25],[69,.25],[67,.25],[71,.25],[74,.25],[79,.25],[83,.25],[79,.25],[74,.25],[71,.25],[60,.25],[64,.25],[67,.25],[72,.25],[76,.25],[79,.25],[84,.5],[60,.25],[64,.25],[67,.25],[72,.25],[76,.25],[72,.25],[67,.25],[64,.25],[65,.25],[69,.25],[72,.25],[77,.25],[67,.25],[71,.25],[74,.25],[79,.25],[72,3]]},
+  {w:'sine',vol:.22,n:[[48,2],[53,2],[55,2],[48,2],[53,2],[55,2],[48,3]]}]},
+ lose:{bpm:66,loop:false,v:[
+  {w:'triangle',vol:.24,n:[[69,1],[67,1],[65,1],[64,2],[62,1],[64,1],[60,1],[57,3],[null,1]]},
+  {w:'sine',vol:.2,n:[[45,4],[41,4],[45,3],[null,1]]},
+  {w:'sine',vol:.08,n:[[57,4],[53,4],[52,4]]}]}
+};
+function playSong(name){
+ if(!A.ctx)return;if(A.track===name)return;stopSong();A.track=name;const song=SONGS[name];if(!song)return;
+ const spb=60/song.bpm;const voices=song.v.map(v=>({...v,i:0,t:A.ctx.currentTime+.1}));
+ const sched=()=>{const now=A.ctx.currentTime;let alive=false;
+  for(const v of voices){while(v.t<now+.4){if(v.i>=v.n.length){if(!song.loop)break;v.i=0}
+    const[m,b]=v.n[v.i++],d=b*spb;
+    if(v.w==='noise'){if(m)noiseM(v.t,.08,v.vol)}else if(m!=null)tone(hz(m),v.t,Math.max(.12,d*.95),v.w,v.vol,A.music,{a:.02});
+    v.t+=d}
+   if(song.loop||v.i<v.n.length)alive=true}
+  if(!alive){clearInterval(A.timer);A.timer=null;A.track=null}};
+ sched();A.timer=setInterval(sched,100);
+}
+function noiseM(t,dur,vol){if(!A.ctx)return;const c=A.ctx,s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter();s.buffer=A.noise;f.type='highpass';f.frequency.value=6000;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(f);f.connect(g);g.connect(A.music);s.start(t);s.stop(t+dur)}
+function stopSong(){if(A.timer)clearInterval(A.timer);A.timer=null;A.track=null;if(A.ctx){const old=A.music;old.gain.setTargetAtTime(0,A.ctx.currentTime,.08);setTimeout(()=>old.disconnect(),600);A.music=A.ctx.createGain();A.music.gain.value=.32;A.music.connect(A.master)}}
+function setMute(m){A.muted=m;try{localStorage.setItem('starbattle-mute',m?'1':'0')}catch(e){}if(A.master)A.master.gain.value=m?0:.6;$('muteBtn').textContent=m?'🔇':'♪';$('muteBtn').style.opacity=m?.6:1}
+
+// ---------- ui helpers ----------
+function money(){
+ $('money').innerHTML=`<span><i class="ic gem"></i>${S.gems}</span><span><i class="ic coin"></i>${S.coins}</span><span><i class="ic red"></i>${S.star}</span><span><i class="ic rain"></i>${S.rain}</span><span><span class="ball b1"></span>${S.balls.m}</span><span><span class="ball b2"></span>${S.balls.s}</span><span><span class="ball b3"></span>${S.balls.x}</span>`;
+}
+function pop(text,x,y,color='#fff'){const p=document.createElement('div');p.className='pop';p.textContent=text;p.style.left=x+'%';p.style.top=y+'%';p.style.color=color;$('game').appendChild(p);setTimeout(()=>p.remove(),1100)}
+function sparks(x,y,n=18){for(let i=0;i<n;i++){const s=document.createElement('div');s.className='spark';s.style.left=x+'%';s.style.top=y+'%';const a=Math.random()*6.28,r=rand(60,200);s.style.setProperty('--dx',Math.cos(a)*r+'px');s.style.setProperty('--dy',Math.sin(a)*r+'px');$('game').appendChild(s);setTimeout(()=>s.remove(),1000)}}
+function flash(){const f=document.createElement('div');f.className='flash';$('game').appendChild(f);setTimeout(()=>f.remove(),650)}
+function anim(el,cls){el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls);setTimeout(()=>el.classList.remove(cls),500)}
+function overlay(html){$('ov').innerHTML=html?`<div class="overlay">${html}</div>`:'';}
+let cur='title';
+function show(name){
+ for(const s of ['title','home','explore','battle'])$('s-'+s).hidden=s!==name;cur=name;tip('');
+ $('money').hidden=name==='title';$('homeBtn').hidden=name==='title'||name==='home';
+ money();
+}
+const power=id=>M[id].hp+M[id].atk;
+function strongest(){return S.party.slice().sort((a,b)=>power(b)-power(a))[0]}
+
+// ---------- home ----------
+function goHome(){
+ overlay('');stopExplore();show('home');playSong('home');
+ const id=strongest();$('homeMon').src=img(id);$('homeMon').alt=M[id].n;
+ if(!S.tips.evo&&S.party.includes('bi')&&!S.party.includes('gu'))tip('비행이에게 스타드링크를 주면 구름이로 진화해요! "내 몬스터"를 눌러 봐요.');
+ else if(!S.tips.ball&&S.balls.m+S.balls.s+S.balls.x===0)tip('탐험 가기 전에 상점에서 볼을 사 두면 몬스터를 친구로 만들 수 있어요!');
+ else tip('');
+}
+let tipT;function tip(t){document.querySelectorAll('.tip').forEach(e=>e.remove());clearTimeout(tipT);if(!t)return;const d=document.createElement('div');d.className='tip';d.textContent=t;$('game').appendChild(d);tipT=setTimeout(()=>d.remove(),7000)}
+
+// ---------- shop ----------
+const SHOP=[
+ {k:'m',n:'몬스터볼',d:'잡을 확률 10%',cost:['coins',100],pic:'<span class="ball b1" style="font-size:3em"></span>'},
+ {k:'s',n:'슈퍼볼',d:'잡을 확률 50%',cost:['coins',500],pic:'<span class="ball b2" style="font-size:3em"></span>'},
+ {k:'x',n:'마스터볼',d:'잡을 확률 80%',cost:['gems',2],pic:'<span class="ball b3" style="font-size:3em"></span>'},
+ {k:'star',n:'스타드링크',d:'진화 재료 1개',cost:['coins',300],pic:'<i class="ic red" style="font-size:3em"></i>'},
+ {k:'rain',n:'레인보우 스타드링크',d:'진화 재료 2개 몫',cost:['gems',10],pic:'<i class="ic rain" style="font-size:3em"></i>'},
+ {k:'gem',n:'보석 1개',d:'코인으로 보석 사기',cost:['coins',1000],pic:'<i class="ic gem" style="font-size:3em"></i>'},
+ {k:'sell',n:'코인 1000개',d:'보석 2개를 코인으로',cost:['gems',2],pic:'<i class="ic coin" style="font-size:3em"></i>'}
+];
+const costHtml=([w,v])=>`<span class="price"><i class="ic ${w==='coins'?'coin':'gem'}"></i>${v}</span>`;
+function openShop(){
+ playSong('shop');
+ overlay(`<div class="sheet"><h2>스타 상점</h2><div class="grid">${SHOP.map((it,i)=>`<div class="card"><div class="pic" style="display:grid;place-items:center;aspect-ratio:1.6">${it.pic}</div><div>${it.n}</div><div class="stat">${it.d}</div><button class="${S[it.cost[0]]>=it.cost[1]?'o':'gr'}" data-buy="${i}" ${S[it.cost[0]]>=it.cost[1]?'':'disabled'}>${costHtml(it.cost)}</button></div>`).join('')}</div><div class="row" style="margin-top:2vh"><button class="b" data-close>닫기</button></div></div>`);
+}
+function buy(i){
+ const it=SHOP[i],[w,v]=it.cost;if(S[w]<v){sfx('no');return}
+ S[w]-=v;
+ if(it.k in BALLS)S.balls[it.k]++;else if(it.k==='star')S.star++;else if(it.k==='rain')S.rain++;else if(it.k==='gem')S.gems++;else if(it.k==='sell')S.coins+=1000;
+ if(it.k in BALLS)S.tips.ball=1;
+ sfx('coin');save();money();openShop();
+}
+
+// ---------- dex ----------
+function openDex(){
+ const got=ORDER.filter(id=>S.dex[id]).length;
+ if(got===10&&!S.badge){S.badge=1;save();sfx('badge')}
+ overlay(`<div class="sheet"><h2>도감 <span style="color:#ff8a1f">${got} / 10</span>${S.badge?' <span style="font-size:.7em;background:linear-gradient(#fff3a0,#ffc928);color:#6a4a00;border-radius:99px;padding:4px 14px">★ 황금 별 배지</span>':''}</h2>
+ <div class="grid">${ORDER.map(id=>{const m=M[id],g=S.dex[id];return `<div class="card ${g?'':'no'}"><span class="tag" style="background:${g?TYPES[m.t]:'#7a849a'}">${g?m.t:'?'}</span><div class="pic"><img src="${img(id)}" alt="${g?m.n:'아직 모름'}"></div><div>${g?m.n:'???'}</div>${g?`<div class="stat">체력 ${m.hp} · 공격력 ${m.atk}<br>${m.b[0]} ${m.b[1]} · ${m.s[0]}</div>`:'<div class="stat">아직 못 만났어요</div>'}</div>`}).join('')}</div>
+ <div class="row" style="margin-top:2vh"><button class="b" data-close>닫기</button></div></div>`);
+}
+
+// ---------- team / evolve ----------
+const pts=()=>S.star+S.rain*2;
+function openTeam(){
+ overlay(`<div class="sheet"><h2>내 몬스터</h2><p style="margin:0 0 1.5vh;font-size:calc(var(--u)*2.6)">진화 재료: <i class="ic red"></i> 스타드링크 ${S.star}개 · <i class="ic rain"></i> 레인보우 ${S.rain}개 (레인보우 1개 = 스타드링크 2개)</p>
+ <div class="grid">${S.party.map((id,i)=>{const m=M[id];const can=m.evo&&pts()>=m.need;return `<div class="card"><span class="tag" style="background:${TYPES[m.t]}">${m.t}</span><div class="pic"><img src="${img(id)}" alt="${m.n}"></div><div>${m.n}${i===S.lead?' <span style="color:#ff8a1f">★대장</span>':''}</div><div class="stat">체력 ${m.hp} · 공격력 ${m.atk}</div>
+ ${i!==S.lead?`<button class="b" data-lead="${i}">대장으로 하기</button>`:''}
+ ${m.evo?`<button class="${can?'v':'gr'}" data-evo="${i}" ${can?'':'disabled'}>${M[m.evo].n}(으)로 진화<br><small>스타드링크 ${m.need}개 필요</small></button>`:'<div class="stat">다 진화했어요!</div>'}</div>`}).join('')}</div>
+ <p class="stat" style="margin-top:1.5vh">대장이 배틀에 먼저 나가요. 대장이 지치면 다음 친구가 나가요.</p>
+ <div class="row" style="margin-top:1vh"><button class="b" data-close>닫기</button></div></div>`);
+}
+async function evolve(i){
+ const id=S.party[i],m=M[id];if(!m.evo||pts()<m.need)return;
+ let need=m.need;const useS=Math.min(S.star,need);S.star-=useS;need-=useS;if(need>0){const r=Math.ceil(need/2);S.rain-=r}
+ const to=m.evo;S.party[i]=to;S.dex[to]=1;S.tips.evo=1;save();money();
+ stopSong();sfx('evolve');
+ overlay(`<div style="position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle,#fff6c0,#8a5ae0 70%);z-index:10;overflow:hidden"><div class="burst"></div><img id="evoImg" src="${img(id)}" alt="" style="position:relative;width:min(70vw,70vh);height:min(70vw,70vh);object-fit:contain;transition:filter .4s"><div id="evoTxt" style="position:absolute;top:8%;left:0;right:0;text-align:center" class="title">어? ${esc(m.n)}의 모습이...!</div></div>`);
+ const im=$('evoImg');
+ for(let k=0;k<6;k++){im.style.filter=k%2?'none':'brightness(6)';await sleep(260-k*25)}
+ im.style.filter='brightness(8)';await sleep(250);im.src=img(to);flash();await sleep(150);im.style.filter='none';
+ sparks(50,50,40);$('evoTxt').textContent=`${M[to].n}(으)로 진화했어요!`;
+ await sleep(2200);overlay('');goHome();
+}
+
+// ---------- explore ----------
+window.__EX=null;const EX={x:35,y:78,vx:0,vy:0,raf:0,last:0,grass:[],cool:0,busy:false,target:null,stepT:0};
+function startExplore(){window.__EX=EX;
+ if(EX.raf)cancelAnimationFrame(EX.raf);
+ show('explore');playSong('explore');EX.busy=false;EX.cool=1.2;
+ const f=$('field');EX.grass=[];
+ const spots=[[20,66],[62,62],[80,76],[50,90],[14,90]];
+ f.innerHTML=spots.map(([x,y],i)=>{const s=.5+(y-52)/43*.8;EX.grass.push({x,y,r:10*s});return `<img src="characters/grass.png" alt="" style="left:${x}%;top:${y}%;width:${17*s}vw;max-width:${30*s}vh;transform:translate(-50%,-70%);z-index:${Math.round(y)}">`}).join('')+`<img id="hero" src="characters/hero-idle.png" alt="주인공" style="transform:translate(-50%,-88%);object-fit:contain">`;
+ if(!S.tips.walk)tip('왼쪽 동그라미를 밀거나, 가고 싶은 곳을 누르면 걸어가요. 풀숲에 들어가 봐요!');
+ EX.last=performance.now();loop();
+}
+function stopExplore(){if(EX.raf)cancelAnimationFrame(EX.raf);EX.raf=0}
+function loop(t=performance.now()){
+ const dt=Math.min(.05,(t-EX.last)/1000);EX.last=t;
+ if(cur!=='explore'){EX.raf=0;return}
+ let vx=EX.vx,vy=EX.vy;
+ if(!vx&&!vy&&EX.target){const dx=EX.target.x-EX.x,dy=EX.target.y-EX.y,d=Math.hypot(dx,dy);if(d<1)EX.target=null;else{vx=dx/d;vy=dy/d}}
+ const moving=(vx||vy)&&!EX.busy;
+ if(moving){const sp=28;EX.x=Math.max(4,Math.min(96,EX.x+vx*sp*dt));EX.y=Math.max(54,Math.min(97,EX.y+vy*sp*.7*dt));if(Math.abs(vx)>.1)EX.face=vx<0?-1:1;S.tips.walk=1;
+  EX.stepT+=dt;if(EX.stepT>.32){EX.stepT=0;sfx('step')}}
+ const h=$('hero');if(h){const s=.55+(EX.y-52)/43*.85;h.style.left=EX.x+'%';h.style.top=EX.y+'%';h.style.width=26*s+'vw';h.style.height=44*s+'vh';h.style.maxWidth=44*s+'vh';h.style.zIndex=Math.round(EX.y)+1;
+  const bob=moving?Math.abs(Math.sin(t/90))*-6:0;h.style.transform=`translate(-50%,-88%) translateY(${bob}px) scaleX(${EX.face||1})`}
+ EX.cool-=dt;
+ if(moving&&EX.cool<=0&&!EX.busy){const inG=EX.grass.some(g=>Math.hypot(g.x-EX.x,(g.y-EX.y)*1.6)<g.r);if(inG&&Math.random()<dt*0.9){encounter()}}
+ EX.raf=requestAnimationFrame(loop);
+}
+function pickWild(){const pool=ORDER.filter(id=>M[id].st===1);if(Math.random()<.18)return ORDER.filter(id=>M[id].st===2)[Math.floor(Math.random()*5)];return pool[Math.floor(Math.random()*pool.length)]}
+async function encounter(){
+ EX.busy=true;EX.vx=EX.vy=0;EX.target=null;stopSong();sfx('weird');
+ const b=document.createElement('div');b.className='bang';b.textContent='!';b.style.left=EX.x+'%';b.style.top=(EX.y-30)+'%';b.style.transform='translateX(-50%)';$('field').appendChild(b);
+ await sleep(1300);flash();await sleep(250);b.remove();startBattle(pickWild());
+}
+
+// ---------- battle ----------
+let B=null;
+function hpColor(f){return f>.5?'#5fe08a':f>.2?'#ffb02a':'#ff5a5a'}
+function drawBoxes(){
+ const f=B.foe,m=B.my,fm=M[f.id],mm=M[m.id];
+ $('foeBox').innerHTML=`${fm.n} <small>${fm.st===2?'진화':'1단계'} · ${fm.t}</small><div class="hp"><b style="width:${f.hp/fm.hp*100}%;background:${hpColor(f.hp/fm.hp)}"></b></div><small>체력 ${f.hp} / ${fm.hp}</small>`;
+ $('myBox').innerHTML=`내 ${mm.n} <small>${mm.t}</small><div class="hp"><b style="width:${m.hp/mm.hp*100}%;background:${hpColor(m.hp/mm.hp)}"></b></div><small>체력 ${m.hp} / ${mm.hp}</small>`;
+}
+function say(t){$('msg').textContent=t}
+function setCmd(on){
+ const m=M[B.my.id];
+ $('bBasic').innerHTML=`${m.b[0]}<small>위력 ${m.b[1]}</small>`;
+ $('bSpecial').innerHTML=`${m.s[0]}<small>${B.my.cd?'다음 차례에 쓸 수 있어요':'필살기'}</small>`;
+ $('bBasic').disabled=!on;$('bSpecial').disabled=!on||B.my.cd>0;$('bRun').disabled=!on;
+ $('bBall').disabled=true;$('bBall').innerHTML='볼 던지기<small>지치면 던질 수 있어요</small>';
+}
+function startBattle(foeId){
+ stopExplore();show('battle');playSong('battle');
+ const order=[S.lead,...S.party.map((_,i)=>i).filter(i=>i!==S.lead)];
+ B={team:order.map(i=>({id:S.party[i],hp:M[S.party[i]].hp,cd:0,guard:false})),idx:0,foe:{id:foeId,hp:M[foeId].hp,cd:1,guard:false},busy:false,fails:0};
+ B.my=B.team[0];
+ $('foeImg').src=img(foeId);$('foeImg').style.scale='-1 1';$('foeImg').style.opacity=1;
+ $('myImg').src=img(B.my.id);$('myImg').style.transform='';$('myImg').style.opacity=1;
+ drawBoxes();say(`앗! 야생의 ${M[foeId].n}(이)가 나타났다! ${M[B.my.id].n}, 가자!`);setCmd(true);
+ S.dex[foeId]=S.dex[foeId]||0;
+}
+function mult(atkT,defT){return STRONG[atkT].includes(defT)?2:1}
+async function act(side,kind){
+ const me=side==='my'?B.my:B.foe,you=side==='my'?B.foe:B.my,mm=M[me.id],ym=M[you.id];
+ const meImg=$(side==='my'?'myImg':'foeImg'),youImg=$(side==='my'?'foeImg':'myImg');
+ const flip=side==='foe';const youX=side==='my'?72:22,youY=side==='my'?26:52,meX=side==='my'?22:72,meY=side==='my'?52:26;
+ if(kind==='special')me.cd=2;
+ const mv=kind==='basic'?mm.b[0]:mm.s[0];
+ say(`${side==='my'?'':'상대 '}${mm.n}의 ${mv}!`);
+ meImg.src=img(me.id,kind==='basic'?'basic':'special');anim(meImg,'lungeR');
+ if(kind==='special'&&mm.s[1]==='guard'){sfx('guard');me.guard=true;await sleep(700);pop('방어!',meX,meY,'#bfefff');sparks(meX,meY+10);await sleep(900);meImg.src=img(me.id);return}
+ sfx(kind==='basic'?'hit':'big');await sleep(kind==='basic'?250:600);
+ if(you.guard){you.guard=false;sfx('block');pop('둥실! 대미지 없음',youX,youY,'#bfefff');await sleep(1000);meImg.src=img(me.id);return}
+ let dmg=kind==='basic'?mm.b[1]:(mm.s[1]==='heal'?mm.s[2]:mm.atk);
+ const x=mult(mm.t,ym.t);dmg*=x;
+ you.hp=Math.max(0,you.hp-dmg);youImg.src=img(you.id,'hit');anim(youImg,'shake');
+ pop(`-${dmg}`,youX,youY);if(x>1){await sleep(250);pop('효과가 굉장해!',youX,youY-10,'#ffd84a')}
+ drawBoxes();
+ if(kind==='special'&&mm.s[1]==='heal'){await sleep(500);sfx('heal');const team=side==='my'?B.team:[B.foe];const heal=mm.s[2];for(const t of team)t.hp=Math.min(M[t.id].hp,t.hp+heal);pop(`+${heal} 회복!`,meX,meY,'#9affa0');drawBoxes()}
+ await sleep(900);meImg.src=img(me.id);if(you.hp>0)youImg.src=img(you.id);
+}
+async function myTurn(kind){
+ if(!B||B.busy)return;B.busy=true;setCmd(false);
+ await act('my',kind);
+ if(B.foe.hp<=0)return foeTired();
+ await sleep(400);
+ // foe turn
+ if(B.foe.cd>0)B.foe.cd--;
+ const fk=(B.foe.cd===0&&Math.random()<.4)?'special':'basic';
+ await act('foe',fk);
+ if(B.my.hp<=0){await myTired();if(!B||B.lost)return}
+ if(B.my.cd>0)B.my.cd--;
+ B.busy=false;say(`${M[B.my.id].n}, 어떻게 할까?`);setCmd(true);
+}
+async function myTired(){
+ sfx('faint');$('myImg').style.opacity=.3;say(`${M[B.my.id].n}(이)가 지쳤어요...`);await sleep(1300);
+ const next=B.team.find(t=>t.hp>0);
+ if(next){B.my=next;$('myImg').src=img(next.id);$('myImg').style.opacity=1;flash();say(`가라, ${M[next.id].n}!`);drawBoxes();await sleep(1000);return}
+ await lose();
+}
+async function foeTired(){
+ const f=M[B.foe.id];sfx('faint');$('foeImg').style.opacity=.75;$('foeImg').src=img(B.foe.id,'hit');
+ say(`${f.n}(이)가 지쳤다~ 이겼어요!`);await sleep(1200);
+ const evolved=M[B.my.id].st===2,drinks=evolved?2:1;
+ S.coins+=600;S.star+=drinks;save();money();
+ stopSong();playSong('win');
+ overlay(`<div style="position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,160,60,.55);z-index:10;overflow:hidden"><div class="burst"></div>
+ <div style="position:relative;display:grid;justify-items:center;gap:2vh"><div class="title">이겼다!</div>
+ <div class="panel" style="font-size:calc(var(--u)*3.6);line-height:1.7"><div><i class="ic coin"></i> 코인 +600</div><div><i class="ic red"></i> 스타드링크 +${drinks}</div></div>
+ <div class="row">${S.party.includes(B.foe.id)?'<div class="panel" style="font-size:calc(var(--u)*2.6)">'+esc(f.n)+'(은)는 이미 친구예요</div>':'<button class="b" id="toBall">볼 던져서 친구 만들기</button>'}<button class="o" id="goOn">계속 탐험하기</button><button class="gr" id="goHome2">집으로</button></div></div></div>`);
+ sparks(50,40,30);
+ $('goOn').onclick=()=>{overlay('');B=null;startExplore()};$('goHome2').onclick=()=>{overlay('');B=null;goHome()};
+ const tb=$('toBall');if(tb)tb.onclick=()=>{overlay('');B.busy=false;stopSong();playSong('battle');ballChoice()};
+}
+function catchCost(id){return M[id].st===2?{coins:2000,gems:1}:{coins:500,gems:0}}
+function ballChoice(){
+ const id=B.foe.id,c=catchCost(id),ok=S.coins>=c.coins&&S.gems>=c.gems;
+ say(ok?`어떤 볼을 던질까? 친구가 되면 코인 ${c.coins}개${c.gems?' + 보석 '+c.gems+'개':''}가 들어요.`:`친구로 데려오려면 코인 ${c.coins}개${c.gems?' + 보석 '+c.gems+'개':''}가 필요해요.`);
+ $('cmd').innerHTML=Object.entries(BALLS).map(([k,b])=>`<button class="b" data-ball="${k}" ${S.balls[k]>0&&ok?'':'disabled'}><span class="ball ${b.c}"></span> ${b.n}<small>${S.balls[k]}개 · ${b.p*100}%</small></button>`).join('')+`<button class="gr" id="bLeave">그냥 가기</button>`;
+ $('bLeave').onclick=()=>{resetCmd();B=null;startExplore()};
+}
+async function throwBall(k){
+ if(!B||B.busy)return;B.busy=true;S.balls[k]--;save();money();
+ $('cmd').querySelectorAll('button').forEach(b=>b.disabled=true);
+ const ball=document.createElement('div');ball.className=`ball ${BALLS[k].c}`;Object.assign(ball.style,{position:'absolute',fontSize:'calc(var(--u)*6)',left:'18%',top:'70%',zIndex:8,transition:'left .7s ease-out,top .7s cubic-bezier(.2,-1.2,.6,1)'});$('game').appendChild(ball);
+ sfx('throw');say(`가라, ${BALLS[k].n}!`);await sleep(30);ball.style.left='72%';ball.style.top='40%';await sleep(750);
+ flash();$('foeImg').style.opacity=0;await sleep(400);
+ const okc=Math.random()<BALLS[k].p;const wob=okc?3:1+Math.floor(Math.random()*2);
+ for(let i=0;i<wob;i++){sfx('wobble');ball.animate([{transform:'rotate(0)'},{transform:'rotate(-25deg)'},{transform:'rotate(25deg)'},{transform:'rotate(0)'}],{duration:500});await sleep(800)}
+ if(okc){
+  const c=catchCost(B.foe.id);S.coins-=c.coins;S.gems-=c.gems;S.party.push(B.foe.id);S.dex[B.foe.id]=1;save();money();
+  stopSong();sfx('caught');sparks(74,42,30);say(`야호! ${M[B.foe.id].n}(이)가 친구가 되었어요!`);
+  await sleep(2400);ball.remove();
+  const got=ORDER.filter(id=>S.dex[id]).length;
+  if(got===10&&!S.badge){S.badge=1;save();sfx('badge');overlay(`<div class="overlay"><div class="sheet" style="text-align:center"><div class="title" style="font-size:calc(var(--u)*8)">★</div><h2>도감 완성! 황금 별 배지를 받았어요!</h2><button class="o" data-close>좋아요</button></div></div>`);}
+  resetCmd();B=null;goHome();
+ }else{
+  sfx('fail');ball.remove();$('foeImg').style.opacity=1;B.fails++;
+  if(B.fails>=3){say(`${M[B.foe.id].n}(이)가 도망갔어요!`);await sleep(1600);resetCmd();B=null;startExplore();return}
+  say(`앗, 볼에서 나왔어요! (${3-B.fails}번 더 던질 수 있어요)`);B.busy=false;ballChoice();
+ }
+}
+function resetCmd(){$('cmd').innerHTML=`<button class="o" id="bBasic">기본공격</button><button class="v" id="bSpecial">필살기</button><button class="b" id="bBall">볼 던지기</button><button class="gr" id="bRun">도망가기</button>`;bindCmd()}
+async function lose(){
+ stopSong();playSong('lose');S.coins=Math.max(0,S.coins-10);save();money();
+ overlay(`<div style="position:absolute;inset:0;display:grid;place-items:center;background:rgba(30,30,80,.75);z-index:10"><div style="display:grid;justify-items:center;gap:2vh;text-align:center"><div class="title" style="color:#9fb8ff">졌어요...</div><div class="panel" style="font-size:calc(var(--u)*3.4)"><i class="ic coin"></i> 코인 -10</div><div style="font-size:calc(var(--u)*2.8)">친구들이 집에서 쉬면 다시 힘이 나요. 또 도전해요!</div><button class="o" id="loseHome">집으로</button></div></div>`);
+ $('loseHome').onclick=()=>{overlay('');B=null;goHome()};
+B.lost=true;B.busy=true;
+}
+function bindCmd(){
+ $('bBasic').onclick=()=>{sfx('tap');myTurn('basic')};
+ $('bSpecial').onclick=()=>{sfx('tap');myTurn('special')};
+ $('bRun').onclick=()=>{if(!B||B.busy)return;sfx('tap');say('후다닥! 도망쳤어요.');B.busy=true;setTimeout(()=>{B=null;startExplore()},900)};
+}
+bindCmd();
+
+// ---------- input ----------
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');if(g){sfx('tap');const w=g.dataset.go;if(w==='explore')startExplore();if(w==='shop')openShop();if(w==='dex')openDex();if(w==='team')openTeam();return}
+ if(e.target.closest('[data-close]')){sfx('tap');overlay('');if(cur==='home')playSong('home');return}
+ const by=e.target.closest('[data-buy]');if(by){buy(+by.dataset.buy);return}
+ const ld=e.target.closest('[data-lead]');if(ld){sfx('tap');S.lead=+ld.dataset.lead;save();openTeam();goHomeMon();return}
+ const ev=e.target.closest('[data-evo]');if(ev){evolve(+ev.dataset.evo);return}
+ const bl=e.target.closest('[data-ball]');if(bl){throwBall(bl.dataset.ball);return}
+});
+function goHomeMon(){const id=strongest();$('homeMon').src=img(id)}
+$('startBtn').onclick=()=>{audioInit();if(A.ctx&&A.ctx.state==='suspended')A.ctx.resume();setMute(A.muted);sfx('tap');goHome()};
+$('resetBtn').onclick=()=>{overlay(`<div class="overlay"><div class="sheet" style="text-align:center"><h2>처음부터 다시 할까요?</h2><p>모은 몬스터와 코인이 모두 처음으로 돌아가요.</p><div class="row"><button class="p" id="yesReset">네, 다시 할래요</button><button class="b" data-close>아니요</button></div></div></div>`);$('yesReset').onclick=()=>{S=fresh();save();overlay('')}};
+$('homeBtn').onclick=()=>{if(B&&B.busy)return;sfx('tap');B=null;resetCmd();goHome()};
+$('muteBtn').onclick=()=>{audioInit();setMute(!A.muted)};
+// joystick
+const pad=$('pad'),knob=$('knob');let padId=null;
+function padMove(e){const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);const d=Math.hypot(dx,dy);if(d>1){dx/=d;dy/=d}knob.style.transform=`translate(${dx*60}%,${dy*60}%)`;EX.vx=Math.abs(dx)>.15?dx:0;EX.vy=Math.abs(dy)>.15?dy:0;EX.target=null}
+pad.addEventListener('pointerdown',e=>{padId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e);e.stopPropagation()});
+pad.addEventListener('pointermove',e=>{if(e.pointerId===padId)padMove(e)});
+const padEnd=e=>{if(e.pointerId!==padId)return;padId=null;knob.style.transform='';EX.vx=EX.vy=0};
+pad.addEventListener('pointerup',padEnd);pad.addEventListener('pointercancel',padEnd);
+$('s-explore').addEventListener('pointerdown',e=>{if(e.target.closest('.pad,button'))return;const r=$('game').getBoundingClientRect();const x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;if(y>50)EX.target={x,y:Math.max(54,y)}});
+const keys={};addEventListener('keydown',e=>{keys[e.key]=1;kd()});addEventListener('keyup',e=>{keys[e.key]=0;kd()});
+function kd(){if(cur!=='explore'||padId!=null)return;EX.vx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);EX.vy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);if(EX.vx||EX.vy)EX.target=null}
+document.addEventListener('visibilitychange',()=>{if(!A.ctx)return;document.hidden?A.ctx.suspend():A.ctx.resume()});
+// preload
+['hero-idle','grass'].concat(ORDER.flatMap(id=>['idle','basic','special','hit'].map(p=>id+'-'+p))).forEach(n=>{const i=new Image();i.src=`characters/${n}.png`});
+setMute(A.muted);show('title');
+}
+</script>
+
+</html>
