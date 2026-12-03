@@ -101,7 +101,8 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 #pvpScr .vs img{height:min(26vh,200px)}
 .modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:20;padding:16px}
 .modal[hidden]{display:none}
-.modal .box{background:var(--panel);border:3px solid var(--line);border-radius:26px;padding:22px;text-align:center;max-width:460px;width:100%}
+.modal .box{background:var(--panel);border:3px solid var(--line);border-radius:26px;padding:22px;text-align:center;max-width:460px;width:100%;max-height:calc(100% - 8px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+@media(max-height:560px){.modal{padding:8px}.modal .box{padding:10px 16px;max-width:620px}.modal h3{font-size:24px;margin:0 0 2px}.spec .chip{font-size:14px;padding:3px 10px}.spec .chips{margin-top:0}.modal p{font-size:17px;margin:2px 0 8px}.modal img{max-height:26vh}.spec{gap:4px;margin-bottom:8px}.spec .row{font-size:16px}.modal .box.wide{display:grid;grid-template-columns:38% 1fr;column-gap:16px;align-items:center}.box.wide>*{grid-column:2}.box.wide>#mI{grid-column:1;grid-row:1/6;max-width:100%;max-height:70vh}}
 .modal h3{font-weight:400;font-size:34px;margin:0 0 6px}
 .modal p{font-size:20px;color:var(--soft);margin:6px 0 16px}
 .modal img{max-width:70%;max-height:36vh;object-fit:contain}
@@ -329,7 +330,7 @@ document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click'
 let toastT; function toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (e.style.opacity = 0), 1600); }
 const mi0 = () => { $('mI').style.filter = ''; };
 function modal(title, text, img, buttons) {
-  $('mT').textContent = title; $('mP').textContent = text; $('mX').innerHTML = ''; mi0(); const mi = $('mI'); if (img) { mi.src = A + img + '.webp'; mi.hidden = false; } else mi.hidden = true;
+  $('mT').textContent = title; $('mP').textContent = text; $('mX').innerHTML = ''; mi0(); $('mT').parentNode.classList.remove('wide'); $('modal').onclick = null; const mi = $('mI'); if (img) { mi.src = A + img + '.webp'; mi.hidden = false; } else mi.hidden = true;
   const mb = $('mB'); mb.innerHTML = ''; buttons.forEach(([t, fn, cls]) => { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.textContent = t; b.onclick = () => { $('modal').hidden = true; fn && fn(); }; mb.appendChild(b); });
   $('modal').hidden = false;
 }
@@ -390,6 +391,8 @@ function specModal(k) {
   $('mX').innerHTML = `<div class="spec">${bar('힘', D.st[0], now.pow)}${bar('체력', D.st[1], now.hp)}${bar('빠르기', D.st[2], '★'.repeat(D.st[2]))}
   <div style="font-size:16px;color:var(--soft);text-align:center">${adult ? '최고 레벨이에요!' : `Lv.10 어른이 되면 힘 ${top.pow} · 체력 ${top.hp}`}</div>
   <div class="chips"><span class="chip">할퀴기</span><span class="chip">기술 · ${D.skill}</span><span class="chip">궁극기 · ${D.ult}${adult ? '' : ' (어른만)'}</span></div></div>`;
+  $('mT').parentNode.classList.add('wide');
+  $('modal').onclick = (e) => { if (e.target === $('modal')) { $('modal').hidden = true; $('modal').onclick = null; } };
   if (!have) $('mI').style.filter = 'brightness(0) opacity(.75)'; else $('mI').style.filter = '';
 }
 function drawDex() {
