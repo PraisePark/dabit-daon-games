@@ -107,6 +107,8 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
 .poses{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u)*1.4)}
 .poses .card .pic img{transform:scale(1.35)}
 .dexcard{cursor:pointer}
+.pickgrid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.pickgrid .card .pic{aspect-ratio:1.7}
 @media (orientation:portrait){.poses{grid-template-columns:1fr 1fr}}
 .mapcard{cursor:pointer;padding:0;overflow:hidden;gap:0;border-width:calc(var(--u)*.4)}
 .mapcard .mbg{width:100%;aspect-ratio:1.7;background-size:cover;background-position:center 70%;position:relative}
@@ -550,7 +552,15 @@ async function myTurn(kind){
 }
 async function myTired(){
  sfx('faint');$('myImg').style.opacity=.3;say(`${M[B.my.id].n}(이)가 지쳤어요...`);await sleep(1300);
- const next=B.team.find(t=>t.hp>0);
+ const alive=B.team.filter(t=>t.hp>0);
+ let next=null;
+ if(alive.length){
+  say('다음에 누가 나갈까요?');
+  next=await new Promise(res=>{
+   overlay(`<div class="sheet" style="text-align:center"><h2>다음에 나갈 친구를 골라요!</h2><div class="grid pickgrid">${alive.map((t,k)=>{const m=M[t.id],f=t.hp/m.hp;return `<div class="card dexcard" data-pick="${k}" role="button" tabindex="0"><span class="tag" style="background:${TYPES[m.t]}">${m.t}</span><div class="pic"><img src="${img(t.id)}" alt="${m.n}"></div><div>${m.n}</div><div class="hp" style="width:90%;background:#e8e0f4"><b style="width:${f*100}%;background:${hpColor(f)}"></b></div><div class="stat">체력 ${t.hp} / ${m.hp} · 공격력 ${m.atk}${STRONG[m.t].includes(M[B.foe.id].t)?'<br><b style="color:#ff6a2a;font-weight:400">상대에게 강해요!</b>':''}</div><button class="o">이 친구로!</button></div>`}).join('')}</div></div>`);
+   document.querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>{sfx('tap');overlay('');res(alive[+el.dataset.pick])});
+  });
+ }
  if(next){B.my=next;$('myImg').src=img(next.id);$('myImg').style.opacity=1;flash();say(`가라, ${M[next.id].n}!`);drawBoxes();await sleep(1000);return}
  await lose();
 }
