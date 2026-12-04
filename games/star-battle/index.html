@@ -94,8 +94,11 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
 .sheet{position:relative}
 .xbtn{position:sticky;top:0;float:right;margin:calc(var(--u)*-1.2) calc(var(--u)*-1.2) 0 calc(var(--u)*1);width:calc(var(--u)*7);height:calc(var(--u)*7);min-width:48px;min-height:48px;padding:0;border-radius:50%;background:#ff5a8a;font-size:calc(var(--u)*3.4);display:grid;place-items:center;z-index:3}
 .hub{background:#3fbf6f;font-size:calc(var(--u)*2.4)!important;min-height:calc(var(--u)*6)!important}
+#field{z-index:1}
+.meet h2{font-size:calc(var(--u)*4)}
 .peek{position:absolute;overflow:hidden;pointer-events:none}
 .peek img{position:absolute;animation:peek 2.4s ease-in-out infinite;transform:translateY(calc(var(--gw)*.08))}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6%)}}
 @keyframes peek{0%,100%{transform:translateY(calc(var(--gw)*.16))}45%,60%{transform:translateY(0)}}
 .mapname{position:absolute;right:calc(env(safe-area-inset-right,0px) + 3%);bottom:calc(env(safe-area-inset-bottom,0px) + 4%);font-size:calc(var(--u)*3);z-index:5}
 .qty{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;flex-wrap:wrap}
@@ -452,7 +455,7 @@ function startExplore(mi){window.__EX=EX;
  const spots=[[20,66],[62,62],[80,76],[50,90],[14,90]];
  // 2~3 patches hide a monster whose head peeks out
  const idx=[0,1,2,3,4].sort(()=>Math.random()-.5).slice(0,MP.boss?1:2+(Math.random()<.5?1:0));
- f.innerHTML=spots.map(([x,y],i)=>{const s=.5+(y-52)/43*.8;const mon=idx.includes(i)?pickWild():null;EX.grass.push({x,y,r:10*s,mon});return (mon?peekHtml(mon,x,y,s):'')+`<img src="characters/grass.png" alt="" style="left:${x}%;top:${y}%;width:${17*s}vw;max-width:${30*s}vh;transform:translate(-50%,-70%);z-index:${Math.round(y)};filter:${MP.tint||'none'}">`}).join('')+`<img id="hero" src="characters/hero-idle.png" alt="주인공" style="transform:translate(-50%,-88%);object-fit:contain">`;
+ f.innerHTML=spots.map(([x,y],i)=>{const s=.5+(y-52)/43*.8;const mon=idx.includes(i)?pickWild():null;EX.grass.push({x,y,r:10*s,mon,hadPeek:!!mon});return (mon?peekHtml(mon,x,y,s):'')+`<img src="characters/grass.png" alt="" style="left:${x}%;top:${y}%;width:${17*s}vw;max-width:${30*s}vh;transform:translate(-50%,-70%);z-index:${Math.round(y)};filter:${MP.tint||'none'}">`}).join('')+`<img id="hero" src="characters/hero-idle.png" alt="주인공" style="transform:translate(-50%,-88%);object-fit:contain">`;
  if(MP.boss&&!S.tips.boss){S.tips.boss=1;tip('풀숲 뒤에 보스 용암이가 숨어 있어요! 불 타입은 강철·물 타입에게 약해요.')}
  if(!S.tips.walk)tip('왼쪽 동그라미를 밀거나, 가고 싶은 곳을 누르면 걸어가요. 풀숲에 들어가 봐요!');
  EX.last=performance.now();loop();
@@ -469,14 +472,21 @@ function loop(t=performance.now()){
  const h=$('hero');if(h){const s=.55+(EX.y-52)/43*.85;h.style.left=EX.x+'%';h.style.top=EX.y+'%';h.style.width=26*s+'vw';h.style.height=44*s+'vh';h.style.maxWidth=44*s+'vh';h.style.zIndex=Math.round(EX.y)+1;
   const bob=moving?Math.abs(Math.sin(t/90))*-6:0;h.style.transform=`translate(-50%,-88%) translateY(${bob}px) scaleX(${EX.face||1})`}
  EX.cool-=dt;
- if(moving&&EX.cool<=0&&!EX.busy){const g=EX.grass.find(g=>Math.hypot(g.x-EX.x,(g.y-EX.y)*1.6)<g.r);if(g&&g.mon&&Math.random()<dt*4){encounter(g.mon)}else if(g&&!MAPS[S.map].boss&&Math.random()<dt*0.9){encounter()}}
+ if(moving&&EX.cool<=0&&!EX.busy){const g=EX.grass.find(g=>Math.hypot(g.x-EX.x,(g.y-EX.y)*1.6)<g.r);if(g&&g.mon&&Math.random()<dt*4){encounter(g.mon,g)}else if(g&&!MAPS[S.map].boss&&Math.random()<dt*0.9){encounter()}}
  EX.raf=requestAnimationFrame(loop);
 }
 function pickWild(){const pool=(MAPS[S.map]||MAPS[0]).pool;const w=pool.map(id=>M[id].boss?1:M[id].st===2?.3:1);let r=Math.random()*w.reduce((a,b)=>a+b);for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i]}return pool[0]}
-async function encounter(who){
+async function encounter(who,g){
  EX.busy=true;EX.vx=EX.vy=0;EX.target=null;stopSong();sfx('weird');
+ const id=who||pickWild(),m=M[id];
  const b=document.createElement('div');b.className='bang';b.textContent='!';b.style.left=EX.x+'%';b.style.top=(EX.y-30)+'%';b.style.transform='translateX(-50%)';$('field').appendChild(b);
- await sleep(1300);flash();await sleep(250);b.remove();startBattle(who||pickWild());
+ await sleep(1100);b.remove();if(cur!=='explore')return;
+ // decide BEFORE entering the battle
+ overlay(`<div class="sheet meet" style="text-align:center;width:min(88vw,760px)"><h2>${m.boss?'보스 ':'야생의 '}${m.n}(이)가 나타났다!</h2><div style="position:relative;height:min(30vh,40vw)"><div class="shadow" style="left:25%;bottom:2%;width:50%;height:14%"></div><img src="${img(id)}" alt="${m.n}" style="inset:0;width:100%;height:100%;object-fit:contain;animation:bob 1.4s ease-in-out infinite"></div>
+ <div class="stat" style="font-size:calc(var(--u)*2.8);margin:4px 0 2vh"><span class="tag" style="position:static;background:${TYPES[m.t]};color:#fff;border-radius:99px;padding:2px 10px">${m.t}</span> ${m.boss?'보스':m.st===2?'진화 몬스터':'1단계'} · 체력 ${m.hp} · 공격력 ${m.atk}${S.party.includes(id)?' · 이미 친구예요':''}</div>
+ <div class="row"><button class="o" id="mFight" style="font-size:calc(var(--u)*4);padding:calc(var(--u)*1.4) calc(var(--u)*5)">싸우기!</button><button class="gr" id="mPass" style="font-size:calc(var(--u)*3)">안 싸우고 지나가기</button></div></div>`);
+ $('mFight').onclick=async()=>{sfx('tap');overlay('');flash();await sleep(250);startBattle(id)};
+ $('mPass').onclick=()=>{sfx('tap');overlay('');if(g){g.mon=null;const pk=document.querySelectorAll('#field .peek')[EX.grass.filter(x=>x.hadPeek).indexOf(g)];if(pk)pk.remove()}EX.busy=false;EX.cool=2.5;playSong('explore');tip('살금살금 지나갔어요.')};
 }
 
 // ---------- battle ----------
@@ -502,10 +512,7 @@ function startBattle(foeId){
  B.my=B.team[0];
  $('foeImg').src=img(foeId);$('foeImg').style.scale='-1 1';$('foeImg').style.opacity=1;
  $('myImg').src=img(B.my.id);$('myImg').style.transform='';$('myImg').style.opacity=1;
- drawBoxes();say(M[foeId].boss?`보스 ${M[foeId].n}(이)가 나타났다! 싸울까요? 강철·물 친구가 좋아요.`:`앗! 야생의 ${M[foeId].n}(이)가 나타났다! 싸울까요?`);
- $('cmd').innerHTML=`<button class="o" id="bFight" style="grid-column:1/-1;min-height:calc(var(--u)*10);font-size:calc(var(--u)*3.8)">싸우기!</button><button class="gr" id="bNo" style="grid-column:1/-1">안 싸우고 지나가기</button>`;
- $('bFight').onclick=()=>{sfx('tap');resetCmd();say(`${M[B.my.id].n}, 가자!`);setCmd(true)};
- $('bNo').onclick=()=>{if(!B||B.busy)return;sfx('tap');B.busy=true;say('살금살금 지나갔어요.');setTimeout(()=>{resetCmd();B=null;startExplore()},800)};
+ drawBoxes();say(M[foeId].boss?`보스 ${M[foeId].n}(이)가 나타났다! 강철·물 친구로 싸워 봐요!`:`${M[B.my.id].n}, 가자!`);setCmd(true);
  S.dex[foeId]=S.dex[foeId]||0;
 }
 function mult(atkT,defT){return STRONG[atkT].includes(defT)?2:1}
