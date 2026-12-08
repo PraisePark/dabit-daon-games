@@ -113,8 +113,8 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
 .mapcard{cursor:pointer;padding:0;overflow:hidden;gap:0;border-width:calc(var(--u)*.4)}
 .mapcard .mbg{width:100%;aspect-ratio:1.7;background-size:cover;background-position:center 70%;position:relative}
 .mapcard .mbg .num{position:absolute;left:6px;top:6px;background:rgba(26,18,64,.8);color:#fff;border-radius:99px;padding:2px 10px;font-size:.85em}
-.mapcard .mons{display:flex;justify-content:center;gap:2px;padding:4px 6px 0}
-.mapcard .mons span{position:relative;width:calc(var(--u)*7);height:calc(var(--u)*6);min-width:44px;min-height:38px;overflow:hidden}
+.mapcard .mons{display:flex;justify-content:center;gap:2px;padding:4px 6px 0;align-self:stretch}
+.mapcard .mons span{position:relative;flex:1 1 0;max-width:calc(var(--u)*7);height:calc(var(--u)*6);min-height:38px;overflow:hidden}
 .mapcard .mons img{inset:0;width:100%;height:100%;object-fit:contain;transform:scale(2.3) translateY(6%)}
 .mapcard .mons .unk img{filter:brightness(0) opacity(.4)}
 .mapcard .mn{padding:4px 8px 10px}
@@ -195,9 +195,10 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
 <script>
 {
 // ---------- data ----------
-const TYPES={불:'#ff6a2a',물:'#2f9bff',풀:'#3fbf4f',강철:'#8f9db3',비행:'#5cc8f0',전기:'#f0b800',에스퍼:'#d05aff'};
+const TYPES={불:'#ff6a2a',물:'#2f9bff',풀:'#3fbf4f',강철:'#8f9db3',비행:'#5cc8f0',전기:'#f0b800',에스퍼:'#d05aff',격투:'#d8442e',악:'#4a3488'};
 // 불↔강철 서로 약점, 전기는 물·비행에 강함, 에스퍼는 강철·전기에 강함, 비행은 풀·에스퍼에 강함
-const STRONG={불:['풀','강철'],풀:['물'],물:['불'],비행:['풀','에스퍼'],강철:['불'],전기:['물','비행'],에스퍼:['강철','전기']};
+// 격투는 풀에 강하고 물에 약함, 악은 비행에 강하고 전기에 약함 (다온이가 정함)
+const STRONG={불:['풀','강철'],풀:['물'],물:['불','격투'],비행:['풀','에스퍼'],강철:['불'],전기:['물','비행','악'],에스퍼:['강철','전기'],격투:['풀'],악:['비행']};
 const M={
  hwa:{n:'화염이',t:'불',st:1,hp:30,atk:90,b:['불꽃 할퀴기',30],s:['용암대포','dmg'],evo:'bul',need:10},
  bul:{n:'불꽃이',t:'불',st:2,hp:50,atk:160,b:['화염 할퀴기',50],s:['모아쏘기','dmg']},
@@ -213,25 +214,29 @@ const M={
  beon:{n:'번쩍이',t:'전기',st:2,hp:70,atk:120,b:['번쩍 펀치',40],s:['천둥번개','dmg']},
  mong:{n:'몽글이',t:'에스퍼',st:1,hp:60,atk:60,b:['염동 톡',20],s:['별빛 파동','dmg'],evo:'uju',need:15},
  uju:{n:'우주니',t:'에스퍼',st:2,hp:100,atk:130,b:['염동 펀치',40],s:['우주 파동','dmg']},
+ joo:{n:'주먹이',t:'격투',st:1,hp:60,atk:80,b:['주먹 톡',30],s:['연속 펀치','dmg'],evo:'wang',need:15},
+ wang:{n:'왕주먹이',t:'격투',st:2,hp:110,atk:150,b:['왕주먹 펀치',50],s:['메가톤 펀치','dmg']},
+ kkam:{n:'깜깜이',t:'악',st:1,hp:50,atk:70,b:['살금 할퀴기',25],s:['그림자 공','dmg'],evo:'eodum',need:15},
+ eodum:{n:'어둠이',t:'악',st:2,hp:100,atk:140,b:['어둠 할퀴기',45],s:['그림자 폭풍','dmg']},
  yong:{n:'용암이',t:'불',st:2,boss:1,hp:800,atk:240,b:['용암 펀치',60],s:['대분화','dmg']}
 };
-const ORDER=['bi','gu','hwa','bul','mal','ddak','ja','pul','cheol','gang','jji','beon','mong','uju'];
+const ORDER=['bi','gu','hwa','bul','mal','ddak','ja','pul','cheol','gang','jji','beon','mong','uju','joo','wang','kkam','eodum'];
 // 맵: 탐험 배경, 배틀 배경, 나오는 몬스터, 풀숲 색
 const MAPS=[
- {n:'햇살 숲',ex:'forest',bt:'battle',pool:['bi','ja','mal'],tint:''},
+ {n:'햇살 숲',ex:'forest',bt:'battle',pool:['bi','ja','mal','joo'],tint:''},
  {n:'꽃밭 언덕',ex:'flower-explore',bt:'flower-battle',pool:['ja','bi','mong'],tint:'hue-rotate(-12deg) saturate(1.2)'},
  {n:'파란 호수',ex:'lake-explore',bt:'lake-battle',pool:['mal','ddak','jji'],tint:''},
  {n:'화산 마을',ex:'volcano-explore',bt:'volcano-battle',pool:['hwa','bul','cheol'],tint:'hue-rotate(-45deg) saturate(.8) brightness(.9)'},
  {n:'강철 광산',ex:'mine-explore',bt:'mine-battle',pool:['cheol','gang','jji'],tint:'saturate(.35) brightness(1.05)'},
  {n:'구름 하늘섬',ex:'sky-explore',bt:'sky-battle',pool:['bi','gu','mong'],tint:'saturate(.25) brightness(1.5)'},
  {n:'번개 들판',ex:'thunder-explore',bt:'thunder-battle',pool:['jji','beon','mal'],tint:'hue-rotate(-30deg) saturate(1.1)'},
- {n:'별빛 신전',ex:'temple-explore',bt:'temple-battle',pool:['mong','uju','bi'],tint:'hue-rotate(150deg) brightness(.95)'},
- {n:'깊은 정글',ex:'jungle-explore',bt:'jungle-battle',pool:['ja','pul','hwa'],tint:'brightness(.85) saturate(1.2)'},
- {n:'눈꽃 산',ex:'snow-explore',bt:'snow-battle',pool:['mal','cheol','uju'],tint:'saturate(.2) brightness(1.6)'},
+ {n:'별빛 신전',ex:'temple-explore',bt:'temple-battle',pool:['mong','uju','bi','kkam','eodum'],tint:'hue-rotate(150deg) brightness(.95)'},
+ {n:'깊은 정글',ex:'jungle-explore',bt:'jungle-battle',pool:['ja','pul','hwa','joo','wang'],tint:'brightness(.85) saturate(1.2)'},
+ {n:'눈꽃 산',ex:'snow-explore',bt:'snow-battle',pool:['mal','cheol','uju','kkam'],tint:'saturate(.2) brightness(1.6)'},
  {n:'용암 꼭대기',ex:'lava-explore',bt:'lava-battle',pool:['yong'],tint:'hue-rotate(-90deg) saturate(.7) brightness(.55)',boss:1}
 ];
 // 몬스터 그림에서 몸이 있는 영역 [왼,위,오른,아래] (머리 살짝 보이기용)
-const BOX={hwa:[.246,.29,.696,.781],bul:[.108,.131,.779,.792],mal:[.254,.335,.675,.783],ddak:[.16,.2,.773,.794],ja:[.221,.29,.713,.781],pul:[.077,.148,.808,.8],cheol:[.25,.352,.675,.783],gang:[.081,.235,.785,.798],bi:[.254,.408,.662,.773],gu:[.04,.26,.767,.779],jji:[.252,.356,.677,.781],beon:[.148,.146,.771,.792],mong:[.221,.327,.702,.754],uju:[.094,.177,.817,.76],yong:[.152,.281,.783,.792]};
+const BOX={joo:[.244,.396,.74,.781],wang:[.108,.217,.856,.794],kkam:[.11,.375,.685,.781],eodum:[0,.202,.792,.792],hwa:[.246,.29,.696,.781],bul:[.108,.131,.779,.792],mal:[.254,.335,.675,.783],ddak:[.16,.2,.773,.794],ja:[.221,.29,.713,.781],pul:[.077,.148,.808,.8],cheol:[.25,.352,.675,.783],gang:[.081,.235,.785,.798],bi:[.254,.408,.662,.773],gu:[.04,.26,.767,.779],jji:[.252,.356,.677,.781],beon:[.148,.146,.771,.792],mong:[.221,.327,.702,.754],uju:[.094,.177,.817,.76],yong:[.152,.281,.783,.792]};
 const HUB='https://praisepark.github.io/dabit-daon-games/';
 const BALLS={m:{n:'몬스터볼',c:'b1',p:.4},s:{n:'슈퍼볼',c:'b2',p:.6},x:{n:'마스터볼',c:'b3',p:.9}};
 const img=(id,p='idle')=>`characters/${id}-${p}.png`;
