@@ -1,8 +1,4 @@
-<!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<title>스타 배틀</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>스타 배틀</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -236,7 +232,7 @@ const MAPS=[
  {n:'용암 꼭대기',ex:'lava-explore',bt:'lava-battle',pool:['yong'],tint:'hue-rotate(-90deg) saturate(.7) brightness(.55)',boss:1}
 ];
 // 몬스터 그림에서 몸이 있는 영역 [왼,위,오른,아래] (머리 살짝 보이기용)
-const BOX={joo:[.244,.396,.74,.781],wang:[.108,.217,.856,.794],kkam:[.11,.375,.685,.781],eodum:[0,.202,.792,.792],hwa:[.246,.29,.696,.781],bul:[.108,.131,.779,.792],mal:[.254,.335,.675,.783],ddak:[.16,.2,.773,.794],ja:[.221,.29,.713,.781],pul:[.077,.148,.808,.8],cheol:[.25,.352,.675,.783],gang:[.081,.235,.785,.798],bi:[.254,.408,.662,.773],gu:[.04,.26,.767,.779],jji:[.252,.356,.677,.781],beon:[.148,.146,.771,.792],mong:[.221,.327,.702,.754],uju:[.094,.177,.817,.76],yong:[.152,.281,.783,.792]};
+const BOX={hwa:[.293,.290,.693,.793],bul:[.190,.132,.775,.815],mal:[.299,.336,.678,.790],ddak:[.196,.200,.794,.811],ja:[.139,.290,.854,.804],pul:[.103,.149,.807,.828],cheol:[.274,.354,.717,.793],gang:[.183,.237,.787,.815],bi:[.192,.392,.726,.785],gu:[.039,.207,.783,.806],jji:[.289,.368,.685,.790],beon:[.142,.147,.792,.815],mong:[.346,.244,.699,.793],uju:[.182,.126,.814,.818],joo:[.310,.396,.736,.793],wang:[.186,.218,.854,.815],kkam:[.186,.376,.685,.790],eodum:[.040,.182,.787,.818],yong:[.239,.226,.781,.810]};
 const HUB='https://praisepark.github.io/dabit-daon-games/';
 const BALLS={m:{n:'몬스터볼',c:'b1',p:.4},s:{n:'슈퍼볼',c:'b2',p:.6},x:{n:'마스터볼',c:'b3',p:.9}};
 const img=(id,p='idle')=>`characters/${id}-${p}.png`;
@@ -663,5 +659,4 @@ document.addEventListener('visibilitychange',()=>{if(!A.ctx)return;document.hidd
 setMute(A.muted);show('title');
 }
 </script>
-
 </html>
