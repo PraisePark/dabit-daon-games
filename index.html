@@ -72,8 +72,8 @@ h1{margin:0;font-weight:400;font-size:clamp(32px,5vw,50px);line-height:1.05;lett
     </div>
     <div class="chips" role="group" aria-label="만든 사람 고르기">
       <button class="chip" data-f="all" aria-pressed="true">모두</button>
-      <button class="chip bit" data-f="다빛" aria-pressed="false">다빛 게임</button>
-      <button class="chip on" data-f="다온" aria-pressed="false">다온 게임</button>
+      <button class="chip bit" data-f="다빛" aria-pressed="false">빛이 게임</button>
+      <button class="chip on" data-f="다온" aria-pressed="false">온이 게임</button>
     </div>
   </header>
   <ul class="grid" id="grid"></ul>
@@ -106,6 +106,7 @@ const GAMES = [
 const EMPTY_SLOTS = 4; // 다음 게임이 들어올 빈자리 개수
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nick = by => ({"다빛":"빛이","다온":"온이","다빛다온":"빛이·온이"}[by] || by);
 const cls = by => by==="다빛" ? "bit" : by==="다온" ? "on" : "both";
 
 // 기본 썸네일: 둥근 오리지널 몬스터
@@ -133,7 +134,7 @@ const render = () => {
   const list = GAMES.map((g,i)=>({g,i})).filter(({g}) => filter==="all" || g.by===filter || g.by==="다빛다온");
   const tiles = list.map(({g,i}) => {
     const inner = '<span class="icon">'+iconHTML(g,i)+(g.sample?'<span class="badge">예시</span>':'')+'</span>'
-      + '<span class="name">'+esc(g.title)+'</span><span class="by '+cls(g.by)+'">'+esc(g.by==="다빛다온"?"다빛·다온":g.by)+' 만듦</span>';
+      + '<span class="name">'+esc(g.title)+'</span><span class="by '+cls(g.by)+'">'+esc(nick(g.by))+' 만듦</span>';
     return g.url
       ? '<li><a class="tile" href="'+esc(g.url)+'">'+inner+'</a></li>'
       : '<li><button class="tile" data-i="'+i+'">'+inner+'</button></li>';
@@ -164,7 +165,7 @@ document.querySelector(".chips").addEventListener("click", e => {
 });
 grid.addEventListener("click", e => {
   const b = e.target.closest("button.tile"); if (!b) return;
-  if (b.dataset.empty) return open("새 게임 자리", "다빛이와 다온이가 만들 다음 게임이 여기에 들어와요!", '<svg viewBox="0 0 120 120"><rect width="120" height="120" fill="#e6f7ff"/><text x="60" y="80" text-anchor="middle" font-size="64" fill="#3fb6f5">+</text></svg>');
+  if (b.dataset.empty) return open("새 게임 자리", "빛이와 온이가 만들 다음 게임이 여기에 들어와요!", '<svg viewBox="0 0 120 120"><rect width="120" height="120" fill="#e6f7ff"/><text x="60" y="80" text-anchor="middle" font-size="64" fill="#3fb6f5">+</text></svg>');
   const i = +b.dataset.i, g = GAMES[i];
   open(g.title, "지금 열심히 만들고 있어요. 조금만 기다려 주세요!", iconHTML(g,i));
 });
