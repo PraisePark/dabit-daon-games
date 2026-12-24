@@ -56,12 +56,14 @@ body{background:#070b22 repeating-linear-gradient(90deg,transparent 0 6px,rgba(2
 .gacha{display:grid;place-items:center;min-height:300px}
 .gacha .pc{width:200px}
 @media(prefers-reduced-motion:no-preference){.gacha .pc{animation:flip .6s steps(6)}@keyframes flip{from{transform:rotateY(90deg) scale(.6)}to{transform:none}}}
+#tx{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:4}
 .ov{position:fixed;z-index:5;pointer-events:none;display:none}
 #ovIntro .pc{width:100%}
 #ovFace{overflow:hidden;background:#0b1230;box-shadow:0 0 0 3px #0a0a14}
 #ovFace img{position:absolute;max-width:none}
 </style></head><body>
 <canvas id="cv" width="160" height="256" aria-label="8비트 야구 타격 화면"></canvas>
+<canvas id="tx" aria-hidden="true"></canvas>
 <div class="ov" id="ovIntro"></div>
 <div class="ov" id="ovFace"><img alt=""></div>
 
@@ -158,7 +160,7 @@ const sfx={
 // ================= 캔버스 =================
 const LW=160,LH=256;
 const cv=$('cv'),cx=cv.getContext('2d');cx.imageSmoothingEnabled=false;
-function fit(){const sc=Math.min((innerWidth-28)/LW,(innerHeight-28)/LH);const s=sc>=3?Math.floor(sc):Math.max(1,sc);cv.style.width=Math.round(LW*s)+'px';cv.style.height=Math.round(LH*s)+'px';ovKey=''}
+function fit(){const sc=Math.min((innerWidth-28)/LW,(innerHeight-28)/LH);const s=sc>=3?Math.floor(sc):Math.max(1,sc);cv.style.width=Math.round(LW*s)+'px';cv.style.height=Math.round(LH*s)+'px';ovKey='';const d=Math.min(3,devicePixelRatio||1);tv.style.width=cv.style.width;tv.style.height=cv.style.height;tv.width=Math.round(LW*s*d);tv.height=Math.round(LH*s*d);TK=tv.width/LW}
 let ovKey='';
 function place(el,x,y,w,h){const r=cv.getBoundingClientRect(),k=r.width/LW;el.style.left=(r.left+x*k)+'px';el.style.top=(r.top+y*k)+'px';el.style.width=(w*k)+'px';if(h)el.style.height=(h*k)+'px';return k}
 function overlays(){const intro=game&&game.phase==='intro',face=game&&!intro&&game.phase!=='over';const key=(intro?'i':'')+(face?'f':'')+st.player+(st.cards[st.player]||0)+(game&&game.phase==='field'?'F':'');if(key===ovKey)return;ovKey=key;
@@ -167,12 +169,14 @@ function overlays(){const intro=game&&game.phase==='intro',face=game&&!intro&&ga
  of.style.display=face?'block':'none';
  if(face){const s=me(),lv=st.cards[s.id]||0,D=26;const k=place(of,131,197,D,D);of.style.boxShadow=`0 0 0 ${Math.max(2,k)}px ${G[lv].col},0 0 0 ${Math.max(3,k*2)}px #0a0a14`;const im=of.querySelector('img');im.src=`img/${s.id}.webp`;
   const px=D*k,iw=px/.34,ih=iw*16/9;im.style.width=iw+'px';im.style.height=ih+'px';im.style.left=(px/2-s.face[0]*iw)+'px';im.style.top=(px/2-s.face[1]*ih)+'px'}}
-addEventListener('resize',fit);fit();
+addEventListener('resize',fit);
 const R=(x,y,w,h,c)=>{cx.fillStyle=c;cx.fillRect(x|0,y|0,w|0,h|0)};
-function txt(s,x,y,col='#fff',size=11,align='left',ol='#0a0a14'){cx.font=`${size}px ${size>=11?'G11':'G9'}`;cx.textBaseline='top';cx.textAlign=align;x=Math.round(x);y=Math.round(y);
- if(ol){cx.fillStyle=ol;for(const[a,b]of[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[1,-1],[-1,1]])cx.fillText(s,x+a,y+b)}cx.fillStyle=col;cx.fillText(s,x,y)}
-function bigTxt(s,x,y,col,size=22){cx.font=`${size}px G11`;cx.textBaseline='top';cx.textAlign='center';x=Math.round(x);y=Math.round(y);cx.fillStyle='#0a0a14';
- for(let a=-2;a<=2;a++)for(let b=-2;b<=3;b++)cx.fillText(s,x+a,y+b);cx.fillStyle=col;cx.fillText(s,x,y)}
+// 글자는 화면 해상도 캔버스(tx)에 따로 그려서 또렷하게
+const tv=$('tx'),tcx=tv.getContext('2d');let TK=3,TOX=0,TOY=0;fit();
+function txt(s,x,y,col='#fff',size=11,align='left',ol='#0a0a14'){const k=TK,u=Math.max(1,Math.round(k/2));tcx.font=`${Math.round(size*k)}px ${size>=11?'G11':'G9'}`;tcx.textBaseline='top';tcx.textAlign=align;x=Math.round((x+TOX)*k);y=Math.round((y+TOY)*k);
+ if(ol){tcx.fillStyle=ol;for(const[a,b]of[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[1,-1],[-1,1]])tcx.fillText(s,x+a*u*2,y+b*u*2)}tcx.fillStyle=col;tcx.fillText(s,x,y)}
+function bigTxt(s,x,y,col,size=22){const k=TK,u=Math.max(1,Math.round(k/2));tcx.font=`${Math.round(size*k)}px G11`;tcx.textBaseline='top';tcx.textAlign='center';x=Math.round((x+TOX)*k);y=Math.round((y+TOY)*k);tcx.fillStyle='#0a0a14';
+ for(let a=-2;a<=2;a++)for(let b=-2;b<=3;b++)tcx.fillText(s,x+a*u*2,y+b*u*2);tcx.fillStyle=col;tcx.fillText(s,x,y)}
 // --- 스프라이트 준비
 const BAT_SPR={};for(const id of 'ABCDE')BAT_SPR[id]=makeBatterCanvas(id);
 const PIT=makePitcherCanvas();
@@ -241,8 +245,7 @@ function buildFBG(){const x=FBG.getContext('2d');let sd=3;const rnd=()=>(sd=(sd*
  const m=fpos(0,18.4);x.fillStyle='#c8924c';x.beginPath();x.arc(m.x,m.y,3,0,7);x.fill();
  x.fillStyle='#fff';for(const[a,d]of[[45,27.4],[0,38.8],[-45,27.4],[0,0]]){const p=fpos(a,d);x.fillRect(Math.round(p.x)-1,Math.round(p.y)-1,2,2)}
  for(let t=0;t<=1;t+=.005)for(const s of[-45,45]){const p=fpos(s,t*fence(s));x.fillRect(Math.round(p.x),Math.round(p.y),1,1)}
- x.font='9px G9';x.textAlign='center';x.textBaseline='top';
- for(const[a,s]of[[-42,'100'],[0,'115'],[42,'100'],[-22,'108'],[22,'108']]){const p=fpos(a,fence(a)+9);x.fillStyle='#0a0a14';x.fillText(s,p.x+1,p.y-4);x.fillStyle='#fff';x.fillText(s,p.x,p.y-5)}
+ 
 }
 // ================= 게임 상태 =================
 let game=null,TIME=0;
@@ -449,7 +452,7 @@ function drawWedge(m){if(!m||m.eye)return;const blink=TIME%400<240;cx.fillStyle=
  else{for(let a=m.a[0];a<=m.a[1];a+=1.5){const q=fpos(a,m.ground?d1:Math.min(d1,fence(a)));a===m.a[0]?cx.moveTo(q.x,q.y):cx.lineTo(q.x,q.y)}for(let a=m.a[1];a>=m.a[0];a-=1.5){const q=fpos(a,d0);cx.lineTo(q.x,q.y)}}
  cx.fill()}
 function drawPop(){const p=game.pop;if(!p)return;const e=TIME-p.at;if(e>1400)return;const s=e<120?.5+e/240:1;const y=128-(e>1000?(e-1000)/40:0);
- cx.save();cx.translate(80,y);cx.scale(s,s);bigTxt(p.t,0,-12,p.c,p.t.length>6?16:22);cx.restore();if(p.sub)txt(p.sub,80,y+14,'#ffffff',11,'center')}
+ const sz=(p.t.length>6?16:22)*s;bigTxt(p.t,80,y-sz*.55,p.c,sz);if(p.sub)txt(p.sub,80,y+14,'#ffffff',11,'center')}
 function drawBatView(){cx.drawImage(BG,0,0);
  // 관중 반짝
  for(let i=0;i<14;i++){R(Math.random()*LW|0,31+(Math.random()*30|0),1,2,['#ffffff','#ffd23a','#ff5a5a'][i%3])}
@@ -473,7 +476,7 @@ function drawBatView(){cx.drawImage(BG,0,0);
   else if(b.state==='gone'&&b.cross&&game.phase==='call'){const c=b.inZone?'#ffd23a':'#7affb0';R(b.cross.x-2,b.cross.y-2,5,5,'#0a0a14');R(b.cross.x-1,b.cross.y-1,3,3,c)}}
  if(game.flash>0){cx.globalAlpha=.6;R(0,0,LW,LH,'#ffffff');cx.globalAlpha=1;game.flash--}
 }
-function drawFieldView(){const f=game.field,o=f.o;const el=(TIME-f.start)/1000;cx.drawImage(FBG,0,0);drawWedge(game.mission);
+function drawFieldView(){const f=game.field,o=f.o;const el=(TIME-f.start)/1000;cx.drawImage(FBG,0,0);for(const[a,s]of[[-42,'100'],[0,'115'],[42,'100'],[-22,'108'],[22,'108']]){const p=fpos(a,fence(a)+9);txt(s,p.x,p.y-5,'#ffffff',9,'center')}drawWedge(game.mission);
  const hang=o.hang;const p=Math.min(1,el/hang);
  let d=(o.k==='hr'?Math.min(o.d,o.d*p):o.d*(o.ground?1-Math.pow(1-p,2):p));if(o.ground&&o.fielder)d=Math.min(d,o.fielder[1]);
  const L=fpos(o.a,d);const end=fpos(o.a,o.fielder&&o.ground?o.fielder[1]:o.d);
@@ -500,7 +503,7 @@ function drawIntro(){const t=TIME-game.pt;const s=me();R(0,0,LW,LH,'#0a1238');fo
 function drawMissionBanner(){const t=TIME-game.pt;const m=game.mission;drawBatView();drawSide();drawHUD();const w=Math.min(1,t/200);
  R(0,104,LW*w,46,'#0a0a14');R(0,106,LW*w,42,'#c8202a');R(0,108,LW*w,38,'#ffd23a');
  if(w>=1){bigTxt('미션!',80,108,'#ffffff',16);txt(m.t,80,130,'#0a0a14',11,'center',null)}}
-function frame(now){TIME=now;cx.imageSmoothingEnabled=false;overlays();
+function frame(now){TIME=now;cx.imageSmoothingEnabled=false;overlays();tcx.setTransform(1,0,0,1,0,0);tcx.clearRect(0,0,tv.width,tv.height);TOX=0;TOY=0;
  if(game){update();
   cx.save();if(game.shake>0){cx.translate(Math.round((Math.random()-.5)*game.shake),Math.round((Math.random()-.5)*game.shake));game.shake*=.85;if(game.shake<.5)game.shake=0}
   if(game.phase==='intro')drawIntro();
