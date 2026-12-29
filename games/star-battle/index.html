@@ -6,7 +6,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion: a kid's tablet game, bright and bouncy
-   IDEA the real game 다온이 designed, full screen, played by touch
+   IDEA the real game 온이 designed, full screen, played by touch
    PICTURE the 3D monsters on rendered 3D scenes (home hill, forest path, battle meadow)
    COLOUR night violet ui panels, star yellow, orange/pink/blue buttons, pink gems, gold star coins
    TYPE Jua everywhere
@@ -137,7 +137,7 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
   <img src="characters/hwa-idle.png" alt="" class="mon" style="right:2%;bottom:0;width:38%;height:62%;object-fit:contain;transform:scaleX(-1)">
   <div style="position:absolute;left:0;right:0;top:16%;display:grid;justify-items:center;gap:calc(var(--u)*3)">
    <div class="title">스타 배틀</div>
-   <div style="font-size:calc(var(--u)*3);text-shadow:0 2px 0 #3a1a6a">다온이가 만든 몬스터 게임</div>
+   <div style="font-size:calc(var(--u)*3);text-shadow:0 2px 0 #3a1a6a">온이가 만든 몬스터 게임</div>
    <button class="o" id="startBtn" style="font-size:calc(var(--u)*4.5);padding:calc(var(--u)*1.5) calc(var(--u)*6)">시작하기</button>
    <button class="gr" id="resetBtn" style="font-size:calc(var(--u)*2.2)">처음부터 다시 하기</button>
    <button class="hub" data-hub>게임창작소로 가기</button>
@@ -193,7 +193,7 @@ button:disabled{filter:grayscale(.85) brightness(.75);cursor:default}
 // ---------- data ----------
 const TYPES={불:'#ff6a2a',물:'#2f9bff',풀:'#3fbf4f',강철:'#8f9db3',비행:'#5cc8f0',전기:'#f0b800',에스퍼:'#d05aff',격투:'#d8442e',악:'#4a3488'};
 // 불↔강철 서로 약점, 전기는 물·비행에 강함, 에스퍼는 강철·전기에 강함, 비행은 풀·에스퍼에 강함
-// 격투는 풀에 강하고 물에 약함, 악은 비행에 강하고 전기에 약함 (다온이가 정함)
+// 격투는 풀에 강하고 물에 약함, 악은 비행에 강하고 전기에 약함 (온이가 정함)
 const STRONG={불:['풀','강철'],풀:['물'],물:['불','격투'],비행:['풀','에스퍼'],강철:['불'],전기:['물','비행','악'],에스퍼:['강철','전기'],격투:['풀'],악:['비행']};
 const M={
  hwa:{n:'화염이',t:'불',st:1,hp:30,atk:90,b:['불꽃 할퀴기',30],s:['용암대포','dmg'],evo:'bul',need:10},
