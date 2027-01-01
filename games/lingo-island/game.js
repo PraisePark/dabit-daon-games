@@ -12,7 +12,17 @@ const keys = new Set(), stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
 
 const load = src => IMG[src] ? Promise.resolve() : new Promise((ok, no) => { const i = new Image(); i.onload = () => { IMG[src] = i; ok(); }; i.onerror = () => no(Error(src)); i.src = src; });
 const clamp1 = v => Math.max(.04, Math.min(1, v));
-const mon = t => IMG[t.art + '.webp'];
+const mon = t => IMG[t.art + '-move.webp'];
+// 동작 고르기. 걷기는 실제로 간 거리에 맞춰 넘겨서 발이 미끄러지지 않게 함
+const ACT = new WeakMap(), WALK = [1, 2, 3, 2];
+function pose(u, t) {
+  let a = ACT.get(u); if (!a) ACT.set(u, a = { p: 0, o: 0, at: -9, d: 0, x: u.x, y: u.y, still: 0 });
+  const go = Math.hypot(u.x - a.x, u.y - a.y), ca = G.t - u.cast, hu = G.t - u.hurt; a.x = u.x; a.y = u.y;
+  if (u.moving) { a.d += Math.min(go, 30) / u.size; a.still = t; }
+  const p = u.dead ? (hu < .12 ? 6 : 7) : ca >= 0 && ca < .07 ? 4 : ca >= 0 && ca < .34 ? 5 : hu >= 0 && hu < .26 ? 6 : ca >= 0 && ca < .44 ? 4 : u.moving || t - a.still < .09 ? WALK[Math.floor(a.d / 36) % 4] : u.gauge > 82 ? 4 : 0;
+  if (p !== a.p) { a.o = a.p; a.p = p; a.at = t; }
+  a.mix = Math.min(1, (t - a.at) / (p > 3 || a.o > 3 ? .06 : .09)); return a;
+}
 
 // 섬 모양: 가장자리가 살짝 울퉁불퉁한 둥근 네모
 function shape(g, x, y, w, h) {
@@ -31,7 +41,7 @@ function prepareArt() {
   }
   for (const t of TAGS) {
     if (WHITE[t.art]) continue;
-    const m = mon(t), i = document.createElement('canvas'), s = 180 / Math.max(m.width, m.height); i.width = m.width * s; i.height = m.height * s;
+    const m = mon(t), i = document.createElement('canvas'), s = .5; i.width = m.width * s; i.height = m.height * s;
     const g = i.getContext('2d'); g.drawImage(m, 0, 0, i.width, i.height); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, i.width, i.height); WHITE[t.art] = i;
   }
 }
@@ -105,7 +115,7 @@ Net.listen((k, u) => {
   if (!$('lobby').hidden && !$('battle').hidden && !G) lobby();
 });
 function dropped(msg) { cancelAnimationFrame(raf); Net.leave(); crew = null; guest = false; G = null; $('battle').hidden = false; lobby(); $('tip').textContent = msg + '. 방에 다시 들어와 주세요.'; }
-async function art(say) { const all = [...Object.keys(REGION).map(k => `map/${k}.webp`), 'map/world.webp', ...TAGS.map(t => t.art + '.webp')]; let n = 0; await Promise.all(all.map(s => load(s).then(() => say(`불러오는 중 ${++n}/${all.length}`)))); prepareArt(); }
+async function art(say) { const all = [...Object.keys(REGION).map(k => `map/${k}.webp`), 'map/world.webp', ...TAGS.map(t => t.art + '-move.webp')]; let n = 0; await Promise.all(all.map(s => load(s).then(() => say(`불러오는 중 ${++n}/${all.length}`)))); prepareArt(); }
 async function startGuest({ g, my }) {
   cancelAnimationFrame(raf); G = null; $('battle').hidden = false; document.body.style.overflow = 'hidden'; screen('lobby'); busy = true; $('go').disabled = true;
   try { await art(t => { $('go').textContent = t; }); } catch (e) { console.error(e); busy = false; Net.leave(); lobby(); $('tip').textContent = '그림을 불러오지 못했어요. 인터넷을 확인해 주세요.'; return; }
@@ -296,19 +306,22 @@ function draw(t) {
   // 밀물
   { const p = REGION.plaza, r = G.tide + Math.sin(t * 1.5) * 12; if (mode === 'last' && G.t > 30 && r > 0) { c.fillStyle = 'rgba(20,120,150,.5)'; c.beginPath(); c.rect(L - 40, T - 40, vw * 2 + 80, vh * 2 + 80); c.ellipse(p.x, p.y, r, r * .6, 0, 0, 7); c.fill('evenodd'); c.strokeStyle = 'rgba(225,255,250,.85)'; c.lineWidth = 11; c.beginPath(); c.ellipse(p.x, p.y, r, r * .6, 0, 0, 7); c.stroke(); } }
 
-  const me = G.hero, us = G.units.filter(u => (!u.dead || G.t - u.hurt < .6) && sees(u.x, u.y, 180, 260)).sort((a, b) => a.y - b.y);
+  const me = G.hero, us = G.units.filter(u => (!u.dead || G.t - u.hurt < 1) && sees(u.x, u.y, 180, 260)).sort((a, b) => a.y - b.y);
   if (!me.dead && me.tgt) { const o = me.tgt; c.strokeStyle = '#FF7A6B'; c.lineWidth = 6; c.setLineDash([16, 11]); c.lineDashOffset = -t * 40; c.beginPath(); c.ellipse(o.x, o.y, 68 * o.size, 25 * o.size, 0, 0, 7); c.stroke(); c.setLineDash([]); }
   for (const u of us) {
-    const m = mon(u.t), S = 152 * u.size, k = S / Math.max(m.height, m.width * .86), mw = m.width * k, mh = m.height * k, fly = u.t.tagNo === '1-2-001' ? 16 + Math.sin(t * 2.4 + u.id) * 7 : 0;
-    const step = u.moving ? Math.abs(Math.sin(t * 9 + u.id)) * 8 : Math.sin(t * 2 + u.id) * 1.5, cast = Math.max(0, 1 - (G.t - u.cast) / .25), hit = Math.max(0, 1 - (G.t - u.hurt) / .18);
+    const m = mon(u.t), [fw, fh, bw, bh] = MOVES[u.t.tagNo], S = 152 * u.size, k = S / Math.max(bh, bw * .86), mw = bw * k, A = pose(u, t), fly = u.t.tagNo === '1-2-001' ? 16 + Math.sin(t * 2.4 + u.id) * 7 : 0;
+    const step = u.moving && !u.dead ? Math.abs(Math.sin(A.d / 36 * 1.5708)) * 5 : 0, puff = A.p === 0 && !calm ? Math.sin(t * 2.6 + u.id) * .012 : 0, cast = Math.max(0, 1 - (G.t - u.cast) / .25), hit = Math.max(0, 1 - (G.t - u.hurt) / .18);
     c.fillStyle = 'rgba(10,22,30,.4)'; c.beginPath(); c.ellipse(u.x, u.y, mw * .36, 15 * u.size, 0, 0, 7); c.fill();
     if (u.hero) { c.strokeStyle = '#FF9B3D'; c.lineWidth = 6; c.beginPath(); c.ellipse(u.x, u.y, 62 * u.size, 23 * u.size, 0, 0, 7); c.stroke(); }
     else if (u.nick) { c.strokeStyle = '#5FE0D0'; c.lineWidth = 6; c.beginPath(); c.ellipse(u.x, u.y, 60 * u.size, 22 * u.size, 0, 0, 7); c.stroke(); }
     else if (G.land) { c.strokeStyle = TEAM[u.team]; c.lineWidth = 5; c.beginPath(); c.ellipse(u.x, u.y, 54 * u.size, 20 * u.size, 0, 0, 7); c.stroke(); }
     if (u.safe > G.t) { c.strokeStyle = 'rgba(95,224,208,.9)'; c.lineWidth = 5; c.beginPath(); c.ellipse(u.x, u.y - S * .45, mw * .62, S * .62, 0, 0, 7); c.stroke(); }
     if (u.pow) { const col = { giant: '#FF8A4C', awaken: '#FFD35C', armor: '#FFB0E0' }[u.pow.k]; c.globalAlpha = .55 + Math.sin(t * 8) * .2; c.strokeStyle = col; c.lineWidth = 8; for (let i = 0; i < 3; i++) { const q = (t * .9 + i / 3) % 1; c.globalAlpha = (1 - q) * .8; c.beginPath(); c.ellipse(u.x, u.y - q * S * .9, (72 - q * 14) * u.size, (26 - q * 6) * u.size, 0, 0, 7); c.stroke(); } c.globalAlpha = 1; }
-    c.save(); c.translate(u.x + u.face * cast * 24 + (hit ? R(-5, 5) : 0), u.y + 8 - step - fly); if (u.dead) { const q = Math.max(0, 1 - (G.t - u.hurt) / .6); c.globalAlpha = q; c.scale(1, q); }
-    c.scale(u.face, 1); c.rotate(cast * .1); c.drawImage(m, -mw / 2, -mh, mw, mh); if (hit && !u.dead) { c.globalAlpha = hit * .75; c.drawImage(WHITE[u.t.art], -mw / 2, -mh, mw, mh); } c.restore();
+    c.save(); c.translate(u.x + u.face * cast * 24 + (hit ? R(-5, 5) : 0), u.y + 8 - step - fly); const show = u.dead ? Math.max(0, Math.min(1, (1 - (G.t - u.hurt)) / .4)) : 1;
+    c.scale(u.face * (1 - puff), 1 + puff);
+    const cell = (im, p) => { const z = im === m ? 1 : .5; c.drawImage(im, p * fw * z, 0, fw * z, fh * z, -fw * k / 2, -fh * k, fw * k, fh * k); };
+    if (A.mix < 1) { c.globalAlpha = show * Math.min(1, 2 - 2 * A.mix); cell(m, A.o); } c.globalAlpha = show * Math.min(1, 2 * A.mix); cell(m, A.p); // 앞 동작을 살짝 겹쳐 부드럽게 이음
+    if (hit && !u.dead) { c.globalAlpha = hit * .6; cell(WHITE[u.t.art], A.p); } c.restore();
     if (u.pow?.k === 'armor') { c.fillStyle = 'rgba(255,176,224,.2)'; c.strokeStyle = 'rgba(255,246,227,.85)'; c.lineWidth = 4; c.beginPath(); c.ellipse(u.x, u.y - S * .45, mw * .62, S * .62, 0, 0, 7); c.fill(); c.stroke(); }
     if (u.boost) { c.fillStyle = '#FFD35C'; for (let i = 0; i < 5; i++) { const a = t * 3 + i * 1.257; star(u.x + Math.cos(a) * 74, u.y - S * .5 + Math.sin(a) * 30, 15, a); } }
     if (u.dead) continue;
@@ -373,5 +386,5 @@ function finish() {
   $('resStats').innerHTML = stats.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
   $('again').focus();
 }
-window.__lingo = { get G() { return G; } };
+window.__lingo = { get G() { return G; }, act: u => ACT.get(u) };
 }
