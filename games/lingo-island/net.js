@@ -51,7 +51,7 @@ function pack(G, count) {
   const R = Math.round, T = v => v == null || v < 0 ? -1 : R(v * 10);
   log = log.filter(e => e[1] > G.t * 10 - 15 || e[2] === 9).slice(-22);
   const s = { id: gid, t: R(G.t * 100), c: R(Math.max(0, count) * 10), o: G.over ? 1 : 0,
-    u: G.units.filter(u => !u.dead || u.human || u.nick || G.t - u.hurt < 1).map(u => [u.id, TAGS.indexOf(u.t), u.team, R(u.x), R(u.y), R(u.hp), R(u.max), R(u.gauge), (u.face < 0 ? 1 : 0) | (u.moving ? 2 : 0) | (u.dead ? 4 : 0) | (u.boost ? 8 : 0) | (u.power ? 16 : 0), u.shells, u.kills, R(u.size * 100), T(u.hurt), T(u.cast), u.tgt ? u.tgt.id : -1, u.pow ? PK.indexOf(u.pow.k) : -1, u.pow ? T(u.pow.until) : 0, u.backAt ? T(u.backAt) : 0, u.safe ? T(u.safe) : 0, u.downs || 0, u.flags || 0, u.rank || 0, u.ack || 0]),
+    u: G.units.filter(u => !u.dead || u.human || u.nick || G.t - u.hurt < 1).map(u => [u.id, TAGS.indexOf(u.t), u.team, R(u.x), R(u.y), R(u.hp), R(u.max), R(u.gauge), (u.face < 0 ? 1 : 0) | (u.moving ? 2 : 0) | (u.dead ? 4 : 0) | (u.boost ? 8 : 0) | (u.power ? 16 : 0), u.shells, u.kills, R(u.size * 100), T(u.hurt), T(u.cast), u.tgt ? u.tgt.id : -1, u.pow ? PK.indexOf(u.pow.k) : -1, u.pow ? T(u.pow.until) : 0, u.backAt ? T(u.backAt) : 0, u.safe ? T(u.safe) : 0, u.downs || 0, u.flags || 0, u.rank || 0, u.ack || 0, u.charge || 0]),
     b: G.shots.map(b => [b.u.id, b.o.id, R(b.x), R(b.y), R(b.a * 100), b.boost]), h: G.shells.flatMap(p => [R(p.x), R(p.y)]), e: log };
   if (G.land) { s.l = RK.map(k => { const L = G.land[k]; return [RK.indexOf(L.owner), L.by ? RK.indexOf(L.by) : -1, R(L.p * 100), L.many ? 1 : 0]; }); s.q = RK.map(k => R(G.score[k])); }
   // 너무 커지면 덜 중요한 것부터 뺌
@@ -73,7 +73,7 @@ function hostTick(G, count, now, players, force) {
     pl.n = Math.min(24, pl.n + (now - (pl.at || now)) * .02); pl.at = now; // 1초에 20번까지만 인정
     if (count <= 0) while (a + b > 0 && pl.n >= 1) { const side = (u.last !== 'l' && a > 0) || b <= 0 ? 'l' : 'r'; side === 'l' ? a-- : b--; pl.n--; G.tap(side, u); }
     u.ack = pl.l + pl.r;
-    if (i.p === 1 && !pl.p && count <= 0) { pl.p = 1; G.usePower(u); }
+    if (num(i.p, 0, 999, 0) > (pl.p || 0) && count <= 0) { pl.p = num(i.p, 0, 999, 0); G.usePower(u); } // 누른 횟수가 늘 때마다 한 번
   }
   if (force || now - sentAt > 62) { sentAt = now; put({ s: pack(G, count) }); }
 }
@@ -96,7 +96,7 @@ class Mirror extends Battle {
       u.team = a[2]; u.hp = a[5]; u.max = Math.max(1, a[6]); const f = a[8], dead = !!(f & 4), revived = u.dead && !dead;
       u.tx = a[3]; u.ty = a[4]; if (first || isNew || revived || Math.hypot(u.tx - u.x, u.ty - u.y) > 260) { u.x = u.tx; u.y = u.ty; }
       if (!u.hero) { u.face = f & 1 ? -1 : 1; u.moving = !!(f & 2); } else if (this.t - a[13] / 10 < .3) u.face = f & 1 ? -1 : 1;
-      u.dead = dead; u.boost = !!(f & 8); u.power = f & 16 ? t.power : null; u.shells = a[9]; u.kills = a[10]; u.size = num(a[11], 50, 300, 100) / 100; u.hurt = a[12] < 0 ? -9 : a[12] / 10; u.cast = a[13] < 0 ? -9 : a[13] / 10;
+      u.dead = dead; u.boost = !!(f & 8); u.power = f & 16 ? t.power : null; u.charge = num(a[23], 0, 99); u.shells = a[9]; u.kills = a[10]; u.size = num(a[11], 50, 300, 100) / 100; u.hurt = a[12] < 0 ? -9 : a[12] / 10; u.cast = a[13] < 0 ? -9 : a[13] / 10;
       u.ti = a[14]; u.pow = PK[a[15]] ? { k: PK[a[15]], until: a[16] / 10 } : null; u.backAt = a[17] / 10; u.safe = a[18] / 10; u.downs = a[19]; u.flags = a[20]; u.rank = a[21];
       u.gauge = u.hero ? Math.min(100, a[7] + Math.max(0, Math.min(12, this.l + this.r - a[22])) * (3.4 + t.spe / 35)) : a[7];
       next.push(u);
@@ -117,7 +117,7 @@ class Mirror extends Battle {
     const r = regionAt(this.hero); if (r) this.hero.seen.add(r); this.over = s.o === 1;
   }
   tap(side) { const u = this.hero; if (u.dead || this.over) return; this[side]++; u.gauge = Math.min(100, u.gauge + (side !== u.last ? 1 : .6) * (3.4 + u.t.spe / 35)); u.last = side; }
-  usePower(u) { if (!u.power || u.dead || this.over) return false; this.p = 1; return true; }
+  usePower(u) { if (!u.power || u.pow || u.boost || u.dead || this.over) return false; this.p++; u.power = null; return true; }
   step(dt, inp) {
     if (this.over || !this.live) return; this.t += dt;
     for (const u of this.units) {

@@ -13,6 +13,7 @@ const BRIDGE = [['forest', 'plaza'], ['salt', 'plaza'], ['beach', 'plaza'], ['vo
 const RIM = .86, BW = 74, RANGE = 540;
 const MOVE = { 노말: '묵직한 돌진', 격투: '소용돌이 주먹', 독: '독안개', 땅: '땅울림', 비행: '날개 돌풍', 벌레: '날갯짓 폭풍', 바위: '바위 소나기', 고스트: '그림자 손', 강철: '강철 충격', 불꽃: '불씨 폭풍', 물: '큰 파도', 전기: '먹구름 번개', 풀: '잎사귀 회오리', 얼음: '서리 창', 에스퍼: '별빛 파동', 드래곤: '용의 숨결', 악: '먹빛 물결', 페어리: '꽃잎 폭발' };
 const POWER = { giant: 15, awaken: 20, armor: 20, burst: 0 };
+const REFILL = 8; // 강화 기술을 쓴 뒤 조개를 이만큼 먹으면 다시 쓸 수 있음
 const BOTS = 15, DMG = 24;
 // 난이도: 상대가 게이지를 채우는 빠르기, 내가 받는 피해, 나를 동시에 노릴 때 둘째부터의 빠르기,
 // 우리 편이 게이지를 채우는 배수, 상대 편이 땅을 차지하는 빠르기, 조개 모으기에서 상대가 조개를 알아보는 거리
@@ -112,8 +113,8 @@ class Battle {
     this.events.push({ k: 'fire', u, boost });
   }
   usePower(u) {
-    const p = u.power; if (!p || u.dead || this.over) return false;
-    u.power = null;
+    const p = u.power; if (!p || u.pow || u.boost || u.dead || this.over) return false;
+    u.power = null; u.used = true; u.charge = 0;
     if (p === 'burst') u.boost = true;
     else {
       u.pow = { k: p, until: this.t + POWER[p] };
@@ -255,7 +256,7 @@ class Battle {
         this.move(u, x, y, dt);
         if (u.region && !u.seen.has(u.region)) { u.seen.add(u.region); this.events.push({ k: 'region', u, r: u.region }); }
       } else this.bot(u, dt);
-      for (let i = this.shells.length; i--;) if (d2(u, this.shells[i]) < 58) { this.shells.splice(i, 1); u.shells++; u.hp = Math.min(u.max, u.hp + u.max * .07 * (1 + u.help * HELP.heal)); this.events.push({ k: 'shell', u }); }
+      for (let i = this.shells.length; i--;) if (d2(u, this.shells[i]) < 58) { this.shells.splice(i, 1); u.shells++; if (u.used && !u.power && ++u.charge >= REFILL) { u.power = u.t.power; u.charge = 0; } u.hp = Math.min(u.max, u.hp + u.max * .07 * (1 + u.help * HELP.heal)); this.events.push({ k: 'shell', u }); }
       if (this.tideOut(u)) { const v = u.max * (.05 + clamp((this.t - 120) / 100, 0, 1) * .06) * dt; u.wet = this.t; u.acc = (u.acc || 0) + v; if (u.acc > u.max * .03) { this.hurt(u, u.acc, null); u.acc = 0; } }
     }
     for (let i = this.shots.length; i--;) {
@@ -269,5 +270,5 @@ class Battle {
     this.rules(dt);
   }
 }
-Object.assign(root, { LingoBattle: { Battle, REGION, BRIDGE, MOVE, LEVEL, MODE, FLAG, homeOf, helpOf, HELP, regionAt, W, H, RANGE, BOTS, inRegion, walkable } });
+Object.assign(root, { LingoBattle: { Battle, REGION, BRIDGE, MOVE, LEVEL, MODE, FLAG, homeOf, helpOf, HELP, REFILL, regionAt, W, H, RANGE, BOTS, inRegion, walkable } });
 })(typeof window === 'undefined' ? module.exports : window);

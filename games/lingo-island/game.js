@@ -1,6 +1,6 @@
 // 전투 화면: 그리기, 조작, 지역 고르기, 결과. 규칙은 battle.js
 {
-const { Battle, REGION, BRIDGE, MOVE, LEVEL, MODE, FLAG, homeOf, helpOf, HELP, W, H, BOTS } = LingoBattle;
+const { Battle, REGION, BRIDGE, MOVE, LEVEL, MODE, FLAG, homeOf, helpOf, HELP, REFILL, W, H, BOTS } = LingoBattle;
 const $ = id => document.getElementById(id);
 const COLOR = {노말:'#C9C3B4',격투:'#FF8B6B',독:'#CF94F2',땅:'#DDB26A',비행:'#9CC7FF',벌레:'#BBD44A',바위:'#CDBB84',고스트:'#A99BEA',강철:'#C4DDE6',불꽃:'#FF8A4C',물:'#62B5FF',전기:'#FFE04A',풀:'#8FD65A',얼음:'#A8F0F6',에스퍼:'#FF93BE',드래곤:'#8FA0FF',악:'#8C7BB0',페어리:'#FFB0E0'};
 const TEAM = { forest: '#8FD65A', salt: '#CDB6FF', plaza: '#FFE04A', beach: '#62B5FF', volcano: '#FF7A3C' };
@@ -146,8 +146,7 @@ function begin(mirror) {
   parts = []; texts = []; shake = 0; stopT = 0; count = 3; paused = false; endAt = 0; acc = 0; keys.clear(); stick.id = null; stick.x = stick.y = 0;
   cam.x = G.hero.x; cam.y = G.hero.y;
   screen('hud'); size();
-  $('power').hidden = !hero.power;
-  if (hero.power) { $('power').innerHTML = `<b>${POWERS[hero.power].name}</b>`; $('power').disabled = false; }
+  $('power').hidden = !hero.power; powerWas = ''; hadPower = true;
   $('moveName').textContent = MOVE[hero.skillType];
   banner('3', '빈 곳을 끌면 이동, 양옆 버튼을 번갈아 두드리면 공격!', 1);
   prev = performance.now(); raf = requestAnimationFrame(frame);
@@ -160,12 +159,25 @@ function size() {
   cv.width = Math.round(r.width * view.d); cv.height = Math.round(r.height * view.d);
 }
 addEventListener('resize', size);
+// 아이패드를 돌리거나 화면을 나눌 때 크기가 늦게 바뀌어도 그림이 늘어나지 않게, 실제 크기가 바뀌는 순간 다시 맞춤
+new ResizeObserver(size).observe(cv); window.visualViewport?.addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 300));
+// 두 손으로 연타할 때 화면이 확대되지 않게 (사파리)
+for (const k of ['gesturestart', 'gesturechange']) $('battle').addEventListener(k, e => e.preventDefault()); $('battle').addEventListener('dblclick', e => e.preventDefault());
 
 // 조작
-const bump = (side, el) => { if (!G || paused || count > 0) return; G.tap(side); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 70); beep(side === 'l' ? 330 : 392, .05, 'square', .03); };
+const bump = (side, el) => { if (!G || paused || count > 0) return; G.tap(side); el.classList.add('on'); clearTimeout(el.off); el.off = setTimeout(() => el.classList.remove('on'), 110); beep(side === 'l' ? 330 : 392, .05, 'square', .03); };
 for (const [id, s] of [['hitL', 'l'], ['hitR', 'r']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); bump(s, $(id)); });
 $('power').addEventListener('pointerdown', e => { e.preventDefault(); power(); });
-const power = () => { if (G && !paused && count <= 0 && G.usePower(G.hero)) { $('power').disabled = true; $('power').textContent = '사용했어요'; } };
+const power = () => { if (G && !paused && count <= 0 && G.usePower(G.hero)) powerUp(); };
+// 강화 기술 단추: 쓰고 나면 조개를 모아 다시 채움
+let powerWas = '', hadPower = true;
+function powerUp() {
+  const u = G.hero, k = u.t.power; if (!k) return; const on = !!u.power && !u.pow && !u.boost, n = u.charge || 0;
+  const html = on ? `<b>${POWERS[k].name}</b>` : u.pow ? `<b>${Math.max(0, Math.ceil(u.pow.until - G.t))}초</b><small>${u.power ? '다시 준비됨' : `조개 ${n}/${REFILL}`}</small>` : `<b>조개 ${n}/${REFILL}</b><small>모으면 다시 써요</small>`;
+  $('power').style.setProperty('--fill', (u.power ? 100 : n / REFILL * 100) + '%'); $('power').disabled = !on; $('power').classList.toggle('ready', on);
+  if (html !== powerWas) $('power').innerHTML = powerWas = html;
+  if (u.power && !hadPower) { banner('강화 기술 충전!', `${POWERS[k].name}, 다시 쓸 수 있어요`, 1.6); beep(520, .3, 'triangle', .12, 1100); navigator.vibrate?.(40); } hadPower = !!u.power;
+}
 cv.addEventListener('pointerdown', e => { if (stick.id !== null) return; stick.id = e.pointerId; stick.ox = e.offsetX; stick.oy = e.offsetY; stick.x = stick.y = 0; try { cv.setPointerCapture(e.pointerId); } catch {} });
 cv.addEventListener('pointermove', e => { if (e.pointerId !== stick.id) return; let x = (e.offsetX - stick.ox) / 52, y = (e.offsetY - stick.oy) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } if (l < .14) x = y = 0; stick.x = x; stick.y = y; });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } });
@@ -248,16 +260,35 @@ function flagNear(h) {
   const k = Object.keys(REGION).find(k => G.flag(k, h)); if (!k || h.dead) return ''; const L = G.land[k];
   return L.owner === h.team ? '우리 땅을 지키고 있어요' : L.many ? '상대를 몰아내야 차지할 수 있어요' : `차지하는 중 ${Math.floor(L.p * 100)}%`;
 }
+// 현황판: 누가 앞서는지 줄과 막대로 보여줌
+const safe = v => String(v).replace(/[&<>"']/g, x => `&#${x.charCodeAt(0)};`);
+let boardWas = '';
+function board(h) {
+  const rest = G.M.time ? Math.max(0, Math.ceil(G.M.time - G.t)) : 0, rows = []; let head = '', note = '';
+  const row = (name, val, part, col, mine, n, tag = '') => rows.push(`<li class="${mine ? 'mine' : ''}"><i>${n || ''}</i><span>${safe(name)}${tag}</span><b>${val}</b><u><s style="width:${Math.round(Math.max(0, Math.min(1, part)) * 100)}%;background:${col}"></s></u></li>`);
+  $('left').textContent = G.M.time ? clock(rest) : mode === 'last' ? `${G.alive.length}명 남음` : clock(G.t); $('left').classList.toggle('hurry', !!G.M.time && rest <= 20);
+  const hp = () => { if (crew) for (const u of G.humans) row(u.nick || u.t.name, u.dead ? '쓰러짐' : Math.ceil(u.hp), u.dead ? 0 : u.hp / u.max, u.hero ? '#FF9B3D' : '#5FE0D0', u.hero); };
+  if (mode === 'land') {
+    const top = Object.entries(G.score).sort((a, b) => b[1] - a[1]), most = Math.max(1, top[0][1]);
+    head = `우리 편 ${G.place()}위`;
+    top.forEach(([k, v], i) => { const n = Object.values(G.land).filter(L => L.owner === k).length; row(REGION[k].name, v | 0, v / most, TEAM[k], k === h.team, i + 1, `<em>땅 ${n}</em>`); });
+    const lost = Object.keys(G.land).filter(k => G.land[k].owner === h.team && G.land[k].by && G.land[k].by !== h.team); if (lost.length) note = `${REGION[lost[0]].name}을 뺏기고 있어요!`;
+  } else if (mode === 'shell') {
+    const all = [...G.units].sort((a, b) => b.shells - a.shells), show = new Set(crew ? G.humans : [h]); for (const u of all) if (show.size < 5) show.add(u);
+    head = `조개 ${G.M.goal}개 먼저 모으기`;
+    for (const u of all) if (show.has(u)) row(u.nick || u.t.name, `${u.shells}개`, u.shells / G.M.goal, u.hero ? '#FF9B3D' : u.nick ? '#5FE0D0' : '#FF8D75', u.hero, 1 + all.filter(o => o.shells > u.shells).length);
+    const lead = all.find(u => u !== h); if (lead.shells >= G.M.goal - 5) note = `${lead.nick || lead.t.name}, ${G.M.goal - lead.shells}개 남았어요!`;
+  } else {
+    head = mode === 'endure' ? `물리침 ${h.kills}${!crew && best[level] ? `, 최고 ${clock(best[level])}` : ''}` : `물리침 ${h.kills}, 조개 ${h.shells}`; hp();
+  }
+  const html = `<p class="${note ? 'warn' : ''}">${safe(note || head)}</p>${rows.length ? `<ol>${rows.join('')}</ol>` : ''}`;
+  if (html !== boardWas) $('board').innerHTML = boardWas = html;
+}
 function hud() {
   const h = G.hero; $('gauge').style.transform = `scaleX(${h.gauge / 100})`;
   $('track').classList.toggle('full', h.gauge >= 100); $('hitL').classList.toggle('next', h.last !== 'l'); $('hitR').classList.toggle('next', h.last !== 'r');
   if (performance.now() < hudT) return; hudT = performance.now() + 120;
-  const rest = G.M.time ? clock(Math.max(0, Math.ceil(G.M.time - G.t))) + ' 남음' : '';
-  $('left').textContent = mode === 'last' ? `${G.alive.length}명 남음` : mode === 'endure' ? `${clock(G.t)} 버팀` : rest;
-  $('shells').textContent = mode === 'land' ? `우리 ${G.score[h.team] | 0}점, ${G.place()}위` : mode === 'shell' ? `조개 ${h.shells}/${G.M.goal}, ${G.place()}위` : mode === 'endure' ? `물리침 ${h.kills}` : `조개 ${h.shells}`;
-  // 나 말고 가장 앞선 쪽
-  const rival = mode === 'land' ? Object.entries(G.score).filter(([k]) => k !== h.team).sort((a, b) => b[1] - a[1])[0] : mode === 'shell' ? G.units.filter(u => !u.hero).sort((a, b) => b.shells - a.shells)[0] : null;
-  $('rival').hidden = !rival; if (rival) $('rival').textContent = mode === 'land' ? `${REGION[rival[0]].name} ${rival[1] | 0}점` : `${rival.nick || rival.t.name} ${rival.shells}개`;
+  board(h); powerUp();
   $('hint').textContent = h.dead && crew && !h.backAt ? `${eye().nick || eye().t.name} 쪽을 보고 있어요` : h.dead && h.backAt ? `${Math.max(1, Math.ceil(h.backAt - G.t))}초 뒤에 다시 나와요` : mode === 'land' && !h.tgt && flagNear(h) ? flagNear(h) : mode === 'shell' && !h.tgt && h.gauge < 100 ? '화살표를 따라 조개를 모으세요' : mode === 'land' && !h.tgt && h.gauge < 100 ? '화살표를 따라 깃발로 가세요' : h.boost ? '다음 기술은 피해 2배!' : h.pow ? `${POWERS[h.pow.k].name} ${Math.ceil(h.pow.until - G.t)}초` : !h.tgt ? (h.gauge >= 100 ? '가득 찼어요! 다가가면 발사' : '상대를 찾아가세요') : stick.id !== null ? '움직이며 한쪽만 눌러도 차요' : '양옆을 번갈아 두드려요!';
   // 작은 지도
   const w = mini.width, k = w / W, mh = mini.height; mc.drawImage(IMG['map/world.webp'], 0, 0, w, mh);
