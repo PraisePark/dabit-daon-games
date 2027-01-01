@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>링고 아일랜드</title>
+<meta name="claude:search" content="태그 뒷면의 작은 QR을 휴대폰 카메라로 읽어 몬스터를 불러오고, 그 몬스터로 다섯 지역이 이어진 섬에서 싸우는 2D 전투 게임. 마지막 생존자, 땅따먹기, 조개 모으기, 오래 버티기 네 가지 모드. 양옆 버튼을 번갈아 두드려 게이지를 채워 기술을 쏘고, 태그에 따라 강화 기술을 쓴다. 손그림풍 섬과 몬스터. 배틀로얄, 링고 아일랜드.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10243A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{--navy:#10243A;--plate:#1B3652;--cream:#FFF6E3;--orange:#FF9B3D;--teal:#5FE0D0;--t:'Black Han Sans','IBM Plex Sans KR',sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:var(--navy);color:var(--cream);font:17px/1.5 'IBM Plex Sans KR',sans-serif;word-break:keep-all;overflow-x:clip}
+[hidden]{display:none!important}
+main{max-width:1040px;margin:auto;padding:16px;display:grid;gap:16px}
+h1{font:400 32px/1.1 var(--t);margin:4px 0 0}
+h2{font:400 34px/1.1 var(--t);margin:0}
+h3{font:400 22px/1.2 var(--t);margin:0}
+p{margin:0}
+button,.pick{min-height:56px;border-radius:18px;border:3px solid var(--cream);background:var(--plate);color:var(--cream);font:600 18px 'IBM Plex Sans KR',sans-serif;padding:0 20px;display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center}
+.main{background:var(--orange);color:var(--navy);font:400 24px var(--t)}
+button:focus-visible,.pick:focus-within{outline:4px solid var(--teal);outline-offset:3px}
+#view{position:relative;aspect-ratio:1;max-height:62vh;width:100%;border-radius:26px;overflow:hidden;background:#3A2A22}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#frame{position:absolute;inset:0;margin:auto;width:74%;aspect-ratio:1.7;border:6px solid var(--teal);border-radius:999px;box-shadow:0 0 0 999px rgba(16,36,58,.45);pointer-events:none}
+#frame.hit{border-color:#8FE36B}
+#idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center;background:#244A63}
+#idle img{height:38%}
+#idle .main{width:min(100%,300px)}
+#msg{min-height:26px;font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+#card{background:var(--plate);border-radius:26px;padding:20px;display:grid;gap:14px}
+.top{display:flex;gap:16px;align-items:center}.top img{width:104px;height:124px;object-fit:contain;flex:none}
+.code{font:400 27px/1.1 var(--t);letter-spacing:.03em;color:var(--teal);overflow-wrap:anywhere}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{color:var(--navy);border-radius:10px;padding:2px 12px;font-weight:600}
+.stat{display:grid;grid-template-columns:76px 1fr 48px;gap:10px;align-items:center}
+.stat b{font:400 23px var(--t);text-align:right}
+.bar{height:12px;border-radius:6px;background:#0F2236;overflow:hidden}.bar i{display:block;height:100%;border-radius:6px}
+.power{background:#FFD35C;color:var(--navy);border-radius:18px;padding:12px 16px}
+.who{display:flex;gap:10px;align-items:center;margin-top:12px}.who input{flex:1;min-height:48px;border-radius:14px;border:0;background:var(--plate);color:var(--cream);font:600 18px 'IBM Plex Sans KR',sans-serif;padding:0 14px}.who input:disabled{opacity:1;color:#B9C6D3}.who input:focus-visible{outline:4px solid var(--teal)}.who button{min-height:48px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li button{width:100%;justify-content:space-between;border:0;gap:12px;text-align:start}
+small{font-size:15px}
+@media(min-width:820px){main{grid-template-columns:1fr 1fr;align-items:start}main>header{grid-column:1/-1}}
+
+.fight{width:100%}
+#battle{position:fixed;inset:0;z-index:5;background:var(--navy);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden}
+#battle>div,#field{position:absolute;inset:0;width:100%;height:100%}
+#hud{pointer-events:none}#hud button{pointer-events:auto}
+#lobby{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;background:#0E5664;touch-action:auto;overflow:auto}
+#lobby header,#lobby footer{width:min(100%,960px);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#lobby header h2{flex:1;font-size:28px}#lobby header button{min-height:46px;padding:0 16px}
+#spots{position:relative;width:min(100%,960px,calc((100dvh - 270px)*1.7778));min-width:min(100%,320px);aspect-ratio:16/9;background:url(map/world.webp) center/cover;border-radius:22px;flex:none}
+#spots button{position:absolute;transform:translate(-50%,-50%);min-height:44px;padding:0 12px;font-size:16px;border-radius:14px;white-space:nowrap}
+#spots button[aria-pressed=true]{background:var(--orange);color:var(--navy)}
+#lobby footer img{width:66px;height:66px;object-fit:contain}#lobby footer p{flex:1 1 180px;font-size:16px}#go{flex:0 1 240px}
+#levels{display:flex;gap:6px}#levels button{min-height:46px;padding:0 14px;font-size:16px;border-width:2px;border-radius:14px}#levels button[aria-pressed=true]{background:#FFD35C;color:var(--navy)}
+#lobby #modes{order:3;flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#lobby #modes button{min-height:48px;padding:0 6px;font-size:16px;border-width:2px;border-radius:14px}#lobby #modes button[aria-pressed=true]{background:var(--orange);color:var(--navy)}
+#spots button:disabled{opacity:.6;cursor:default}
+#party{width:min(100%,960px);display:flex;gap:10px;align-items:center;flex-wrap:wrap}#party b{font:400 22px var(--t);color:#FFD35C;white-space:nowrap}#roomNo{font-size:30px;letter-spacing:.06em}
+#crew{flex:1 1 300px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.mate{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;border-radius:12px;background:var(--plate);font-weight:600;font-size:15px;padding:2px 6px;text-align:center;line-height:1.2;overflow-wrap:anywhere}.mate img{width:34px;height:38px;object-fit:contain;flex:none}.mate.none{background:none;border:2px dashed #6FA3AE;color:#B9D5DB}
+#leaveRoom,#together{min-height:46px;padding:0 14px;font-size:16px;border-width:2px;border-radius:14px}#together{background:#FFD35C;color:var(--navy)}#help{display:block;color:#FFD35C;font-weight:600}
+#join label{display:grid;gap:6px;font-weight:600}#join input{width:100%;min-height:50px;border:0;border-radius:14px;background:#0F2236;color:var(--cream);font:600 20px 'IBM Plex Sans KR',sans-serif;padding:0 14px;user-select:text;-webkit-user-select:text}#join input:focus-visible{outline:4px solid var(--teal)}#join input::placeholder{color:#9DB2C6}
+.ways{display:grid;grid-template-columns:1fr 1fr;gap:16px}.ways>div{display:grid;gap:8px;align-content:end}.ways button{width:100%}#joinMsg{min-height:26px;color:#FFD35C;font-weight:600}#go:disabled{opacity:.75}#modes button:disabled,#levels button:disabled{cursor:default}
+#resCrew{grid-column:1/-1;font-weight:600;color:var(--teal)}
+.hit::after{content:"";position:absolute;inset:-20px;border-radius:50%}#track.full{border-color:#FFD35C;box-shadow:0 0 14px #FFD35C}
+.pill{background:rgba(27,54,82,.92);border-radius:14px;padding:6px 14px;font-weight:600;font-size:16px;white-space:nowrap}
+#top{position:absolute;left:12px;top:12px;display:grid;gap:8px;justify-items:start}
+#stopBtn{min-height:44px;padding:0 14px;font-size:16px;border-width:2px;border-radius:14px}
+#mini{position:absolute;right:12px;top:12px;width:clamp(128px,22vw,220px);border-radius:14px;border:3px solid var(--cream)}
+#ban{position:absolute;left:50%;top:25%;transform:translateX(-50%);width:min(92%,560px);text-align:center;text-shadow:0 0 6px #10243A,0 0 6px #10243A,0 3px 0 #10243A}
+#ban b{display:block;font:400 clamp(30px,6vw,46px)/1.15 var(--t)}#ban span{font-weight:600;font-size:17px}
+.hit{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));width:clamp(112px,21vmin,180px);height:clamp(112px,21vmin,180px);border-radius:50%;padding:0;border:5px solid var(--cream);background:var(--orange);color:var(--navy);font:400 25px var(--t);box-shadow:0 8px 0 #B45A12;touch-action:none}
+.hit.next{background:#FFD35C}.hit.on{transform:translateY(7px);box-shadow:0 1px 0 #B45A12}
+#hitL{left:16px}#hitR{right:16px}
+#mid{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100% - 2*clamp(112px,21vmin,180px) - 56px));display:grid;gap:7px;text-align:center}
+#mid .pill{white-space:normal;line-height:1.3;padding:6px 8px;font-size:15px}
+#track{height:24px;border-radius:12px;border:3px solid var(--cream);background:#2C4560;overflow:hidden}#gauge{height:100%;background:linear-gradient(90deg,#FF9B3D,#FFD35C);transform:scaleX(0);transform-origin:0 50%}
+#power{position:absolute;right:16px;bottom:calc(44px + clamp(112px,21vmin,180px) + env(safe-area-inset-bottom));min-height:58px;max-width:150px;background:#FFD35C;color:var(--navy);border-radius:20px;padding:0 14px;touch-action:none}#power b{font:400 21px var(--t)}#power:disabled{opacity:.5}
+#pause,#result,#join{display:grid;place-items:center;padding:16px;touch-action:auto;overflow:auto}#pause,#join{background:rgba(16,36,58,.78)}#result{background:#2F5F78 url(map/vista.webp) center/cover}
+.box{background:var(--plate);border-radius:26px;padding:24px;width:min(100%,520px);display:grid;gap:14px}
+#result .box{grid-template-columns:auto 1fr;align-items:center}#result img{width:clamp(96px,24vw,150px);height:clamp(96px,24vw,150px);object-fit:contain}#resStats{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}#resStats div{min-width:100px}#resStats div{flex:1;background:#213C58;border-radius:16px;padding:10px 12px;font-size:15px}#resStats b{display:block;font:400 30px/1.1 var(--t)}#result .row{grid-column:1/-1}
+button{-webkit-tap-highlight-color:transparent}
+@media(max-width:560px){#crew{order:3;flex:1 1 100%}#leaveRoom{margin-left:auto}#lobby #modes{grid-template-columns:1fr 1fr}#go{flex:1 1 100%}}
+@media(orientation:landscape){#ban{top:10px;width:min(calc(100% - 420px),560px)}#ban b{font-size:clamp(26px,4vw,40px)}#ban span{font-size:15px}}
+#lobby.with #spots{width:min(100%,960px,calc((100dvh - 340px)*1.7778))}
+@media(max-height:460px){#lobby.with #spots{width:calc((100dvh - 205px)*1.7778);min-width:0}#join .box{padding:14px;gap:8px;width:min(100%,640px)}#join h2{font-size:24px}#join .box>p:first-of-type,#help{font-size:14px}.mate{min-height:40px}#ask{display:none}#lobby #modes{order:0;flex:1}#top{gap:5px}#top .pill{font-size:15px;padding:3px 12px}#lobby{justify-content:flex-start;gap:8px}#lobby header h2{font-size:24px}#spots{width:calc((100dvh - 150px)*1.7778)}#go{min-height:48px}#lobby footer img{width:48px;height:48px}#result .box{padding:16px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>링고 아일랜드</h1><p id="msg" role="status">인식기를 준비하고 있어요.</p>
+<div class="who"><label for="name">트레이너</label><input id="name" maxlength="12" autocomplete="off"><button id="leave">나가기</button></div></header>
+<section style="display:grid;gap:12px">
+ <div id="view">
+  <video id="video" playsinline muted hidden></video>
+  <div id="frame" hidden></div>
+  <div id="idle"><img src="mon/1-2-008.webp" alt=""><p>트레이너 QR이나 태그 뒷면의 작은 QR을 비춰 주세요.</p><button id="start" class="main" disabled>카메라 켜기</button></div>
+ </div>
+ <div class="row"><button id="stop" hidden>카메라 끄기</button><button id="torch" hidden>불빛 켜기</button><label class="pick">사진으로 읽기<input id="file" type="file" accept="image/*"></label></div>
+</section>
+<section style="display:grid;gap:16px">
+ <div id="card" aria-live="polite"><h3>아직 읽은 태그가 없어요</h3><p>읽으면 번호와 능력치가 여기에 나와요. 태그가 없어도 연습할 수 있어요.</p><button class="main fight" data-no="1-2-008">노을뿔로 연습하기</button></div>
+ <div id="logbox" hidden style="display:grid;gap:10px"><div style="display:flex;justify-content:space-between;align-items:center"><h3 id="count"></h3><button id="clear" style="min-height:44px;border:0">지우기</button></div><ul id="log"></ul></div>
+</section>
+</main>
+<div id="battle" hidden>
+ <canvas id="field" aria-label="전투 화면"></canvas>
+ <div id="lobby" hidden><header><h2 id="ask"></h2><button id="together">같이 하기</button><div id="modes" role="group" aria-label="모드"></div><button id="leaveBattle">돌아가기</button></header><div id="party" hidden><b>방 번호 <span id="roomNo"></span></b><div id="crew"></div><button id="leaveRoom">방 나가기</button></div><div id="spots"></div><footer><div id="levels" role="group" aria-label="난이도"></div><img id="heroPic" alt=""><p><b id="heroName"></b><br><span id="tip"></span><small id="help" hidden></small></p><button id="go" class="main">게임 시작</button></footer></div>
+ <div id="hud" hidden>
+  <div id="top"><button id="stopBtn">멈춤</button><span class="pill" id="left"></span><span class="pill" id="shells"></span><span class="pill" id="rival" hidden></span></div>
+  <canvas id="mini" width="440" height="248" aria-label="작은 지도"></canvas>
+  <div id="ban" role="status" hidden></div>
+  <button id="power" hidden></button>
+  <div id="mid"><span class="pill" id="hint"></span><div id="track"><div id="gauge"></div></div><small id="moveName" style="font-weight:600;text-shadow:0 0 5px #10243A,0 0 5px #10243A"></small></div>
+  <button class="hit" id="hitL">왼쪽</button><button class="hit" id="hitR">오른쪽</button>
+ </div>
+ <div id="pause" hidden><div class="box"><h2>잠깐 멈췄어요</h2><p>빈 곳을 끌면 움직이고, 양옆 버튼을 번갈아 두드리면 게이지가 차요. 움직이면서 한쪽만 눌러도 조금 느리게 차요. 컴퓨터에서는 방향키와 Z, X, 스페이스를 써요.</p><p id="pauseNote" hidden><b>같이 하는 중에는 게임이 멈추지 않아요.</b></p><button id="resume" class="main">계속하기</button><div class="row"><button id="sound"></button><button id="quit">그만하기</button></div></div></div>
+ <div id="join" hidden><div class="box"><h2>같이 하기</h2><p>최대 4명이 한 섬에서 만나요.</p>
+  <label>내 이름<input id="nick" maxlength="8" autocomplete="off" placeholder="몬스터 위에 나와요"></label>
+  <div class="ways"><div><p>한 사람이 방을 만들고 번호를 알려 주세요.</p><button id="make" class="main">방 만들기</button></div><div><label>방 번호<input id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="네 자리"></label><button id="enter" class="main">들어가기</button></div></div>
+  <p id="joinMsg" role="status"></p><button id="joinClose">닫기</button></div></div>
+ <div id="result" hidden><div class="box"><img id="resPic" alt=""><div><h2 id="resTitle"></h2><p id="resText"></p></div><p id="resCrew" hidden></p><div id="resStats"></div><div class="row"><button id="again" class="main">한 판 더</button><button id="toTags">몬스터 바꾸기</button></div></div></div>
+</div>
+<script src="data.js"></script>
+<script src="battle.js"></script>
+<script src="peer.js"></script>
+<script src="net.js"></script>
+<script src="game.js"></script>
+<script src="zxing.js"></script>
+<script src="zxing-wasm.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
